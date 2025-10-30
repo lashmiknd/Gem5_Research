@@ -69,6 +69,7 @@ class RoutingUnit
     // get output port from routing table
     int  lookupRoutingTable(int vnet, NetDest net_dest, int dest_router);
     int  CustomRouting(int vnet, NetDest net_dest, int dest_router);
+    int  GWORouting(int vnet, NetDest net_dest, int dest_router);
 
     // Topology-specific direction based routing
     void addInDirection(PortDirection inport_dirn, int inport);
@@ -101,6 +102,13 @@ class RoutingUnit
     std::map<int, PortDirection> m_inports_idx2dirn;
     std::map<int, PortDirection> m_outports_idx2dirn;
     std::map<PortDirection, int> m_outports_dirn2idx;
+
+  // GWO prototype configuration (can be moved to Python Params later)
+  bool enable_gwo;
+  int gwo_update_interval; // how often to refresh/update weights (in router activity ticks)
+  double gwo_w_alpha;
+  double gwo_w_beta;
+  double gwo_w_delta;
 };
 
 } // namespace garnet
