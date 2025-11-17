@@ -37,8 +37,10 @@
 #include "mem/ruby/network/garnet/GarnetNetwork.hh"
 #include "mem/ruby/network/garnet/flit.hh"
 
+#include <array>
+#include <cstdint>
+
 #pragma once
-// ...existing code...
 extern int g_dest_router;
 extern bool region_data_collected;
 
@@ -53,11 +55,32 @@ namespace garnet
 
 class InputUnit;
 class Router;
+class SimplePredictor; // forward declaration (predictor implementation is optional)
 
 class RoutingUnit
 {
   public:
     RoutingUnit(Router *router);
+    // Per-router short history for proactive predictor (fixed-size)
+    // Stored as 8-bit values: congestion percent (0..100) and activity (0..100)
+    static const int ProactiveWindowSize = 10;
+
+    // Sample new values into the circular history buffers. Values are expected
+    // to be 0..100 (percent scaled) and will be stored as uint8_t.
+    void sample_and_update_history(uint8_t buffer_occupancy_percent,
+                                   uint8_t activity_percent);
+
+    // Retrieve copies of the stored histories into std::array containers.
+    void get_history_arrays(std::array<uint8_t, ProactiveWindowSize> &out_cong,
+                            std::array<uint8_t, ProactiveWindowSize> &out_age) const;
+
+    // Run predictor (will internally respect sample interval) and store
+    // predicted values into members. Safe to call each router wakeup.
+    // When PROACTIVE_GWO is not enabled, this will be a no-op.
+    void run_proactive_predictor();
+  // Accessors for predicted values
+    uint8_t get_predicted_congestion() const { return m_predicted_congestion; }
+    float get_predicted_aging() const { return m_predicted_aging; }
     int outportCompute(RouteInfo route,
                       int inport,
                       PortDirection inport_dirn);
@@ -103,12 +126,32 @@ class RoutingUnit
     std::map<int, PortDirection> m_outports_idx2dirn;
     std::map<PortDirection, int> m_outports_dirn2idx;
 
+  // Per-router circular history buffers for proactive prediction
+  uint8_t m_congestion_history[ProactiveWindowSize];
+  uint8_t m_aging_history[ProactiveWindowSize];
+  int m_history_index = 0; // next write index (0..ProactiveWindowSize-1)
+
+  // Simple predictor instance (allocated when PROACTIVE_GWO is enabled)
+  SimplePredictor *m_predictor = nullptr;
+  // Last predictions (valid when predictor is present)
+  uint8_t m_predicted_congestion = 0; // 0..100
+  float m_predicted_aging = 0.0f;     // 0..1
+
   // GWO prototype configuration (can be moved to Python Params later)
   bool enable_gwo;
   int gwo_update_interval; // how often to refresh/update weights (in router activity ticks)
   double gwo_w_alpha;
   double gwo_w_beta;
   double gwo_w_delta;
+
+  // Proactive tuning knobs (per-router, runtime-configurable in future)
+  // Weight subtracted from alpha/beta based on predicted congestion (0..1)
+  double m_proactive_penalty_weight = 0.3;
+  // Multiplier to boost delta contribution when predicted congestion/aging exceed thresholds
+  double m_proactive_delta_boost = 1.5;
+  // Thresholds for triggering delta boost (congestion: 0..100 percent, aging: 0..1)
+  uint8_t m_proactive_delta_cong_threshold = 80; // percent
+  double m_proactive_delta_age_threshold = 0.7;  // normalized
 };
 
 } // namespace garnet

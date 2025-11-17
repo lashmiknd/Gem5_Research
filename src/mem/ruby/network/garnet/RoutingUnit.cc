@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2008 Princeton University
  * Copyright (c) 2016 Georgia Institute of Technology
@@ -44,6 +43,17 @@
 #include "mem/ruby/network/garnet/flit.hh"
 
 #include "mem/ruby/network/garnet/RoutingGWO.hh"
+#ifdef PROACTIVE_GWO
+#include "mem/ruby/network/garnet/SimplePredictor.hh"
+#endif
+
+#ifdef PROACTIVE_GWO_EMA
+// EMA arrays and alpha are defined in Router.cc when PROACTIVE_GWO_EMA is
+// enabled. Declare them extern here so we can update/use the running EMAs.
+extern double region_ema_congestion[];
+extern double region_ema_aging[];
+extern const double REGION_EMA_ALPHA;
+#endif
 
 #include <map>
 static std::map<int, int> packet_qos_map;
@@ -218,10 +228,10 @@ getNextHopRouterFromTopology(int router_id, int outport)
     return -1;
 }
 
-// Thresholds for triggering Delta routing override (tunable)
-// Set to very high values so Delta override is rare by default.
-static const double DELTA_CONG_THRESHOLD = 200000.0; // if any candidate's congestion exceeds this
-static const double DELTA_AGE_THRESHOLD = 2000.0;   // if any candidate's aging exceeds this
+// NOTE: Delta thresholds and penalty/boost tunables are now per-router
+// members in RoutingUnit and initialized with sensible defaults. The
+// old static constants were not compatible with predictor output ranges
+// (0..100 and 0..1) and have been removed.
 
 // Given per-link (link, congestion, age) tuples, pick the delta-best link.
 static int
@@ -359,6 +369,18 @@ RoutingUnit::RoutingUnit(Router *router)
     gwo_w_alpha = 0.4;            // default weight for latency-sensitive utility
     gwo_w_beta = 0.4;             // default weight for bandwidth-sensitive utility
     gwo_w_delta = 0.2;            // default weight for congestion/aging avoidance
+    // Initialize proactive history buffers to zero
+    for (int i = 0; i < RoutingUnit::ProactiveWindowSize; ++i) {
+        m_congestion_history[i] = 0;
+        m_aging_history[i] = 0;
+    }
+    m_history_index = 0;
+#ifdef PROACTIVE_GWO
+    // create a simple predictor (window size matches buffer)
+    m_predictor = new SimplePredictor(ProactiveWindowSize, 5); // sample_interval=5
+    m_predicted_congestion = 0;
+    m_predicted_aging = 0.0f;
+#endif
 }
 
 void
@@ -394,6 +416,64 @@ RoutingUnit::supportsVnet(int vnet, std::vector<int> sVnets)
     // Not supported vnet
     return false;
 }
+
+void
+RoutingUnit::sample_and_update_history(uint8_t buffer_occupancy_percent,
+                                       uint8_t activity_percent)
+{
+    // Clip inputs to 0..100 range for safety
+    if (buffer_occupancy_percent > 100)
+        buffer_occupancy_percent = 100;
+    if (activity_percent > 100)
+        activity_percent = 100;
+
+    m_congestion_history[m_history_index] = buffer_occupancy_percent;
+    m_aging_history[m_history_index] = activity_percent;
+
+    m_history_index = (m_history_index + 1) % ProactiveWindowSize;
+}
+
+void
+RoutingUnit::get_history_arrays(std::array<uint8_t, RoutingUnit::ProactiveWindowSize> &out_cong,
+                                std::array<uint8_t, RoutingUnit::ProactiveWindowSize> &out_age) const
+{
+    // Return histories in chronological order: oldest first, newest last
+    int idx = m_history_index; // next write index = oldest element
+    for (int i = 0; i < ProactiveWindowSize; ++i) {
+        out_cong[i] = m_congestion_history[idx];
+        out_age[i] = m_aging_history[idx];
+        idx = (idx + 1) % ProactiveWindowSize;
+    }
+}
+
+#ifdef PROACTIVE_GWO
+void
+RoutingUnit::run_proactive_predictor()
+{
+    if (!m_predictor)
+        return;
+
+    // Let predictor decide whether to run this tick
+    if (!m_predictor->tick_and_check())
+        return;
+
+    std::array<uint8_t, ProactiveWindowSize> cong;
+    std::array<uint8_t, ProactiveWindowSize> age;
+    get_history_arrays(cong, age);
+
+    m_predicted_congestion = m_predictor->predict_congestion(cong.data(), ProactiveWindowSize);
+    m_predicted_aging = m_predictor->predict_aging(age.data(), ProactiveWindowSize);
+}
+#endif
+
+#ifndef PROACTIVE_GWO
+// No-op when proactive feature is disabled
+void
+RoutingUnit::run_proactive_predictor()
+{
+    // Intentionally empty
+}
+#endif
 
 /*
  * This is the default routing algorithm in garnet.
@@ -628,6 +708,61 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             auto raw_region_stats = parseRegionStatsFile(
                 "src/mem/ruby/network/garnet/file_region_collated_stats.txt");
             cached_gwo_region_stats_custom.clear();
+            // If EMA smoothing is enabled, do a two-pass update: first update
+            // EMA arrays for all regions present in the parsed stats, then
+            // compute normalized EMA-based combined metric and populate the
+            // cached map. This yields a stable regional utility value.
+#ifdef PROACTIVE_GWO_EMA
+            // First pass: update EMA arrays
+            for (auto &kv : raw_region_stats) {
+                int rid = kv.first;
+                double raw_cong = kv.second.congestion;
+                double raw_age = kv.second.aging;
+                if (region_ema_congestion[rid] == 0.0 && raw_cong != 0.0)
+                    region_ema_congestion[rid] = raw_cong;
+                else
+                    region_ema_congestion[rid] = REGION_EMA_ALPHA * raw_cong + (1.0 - REGION_EMA_ALPHA) * region_ema_congestion[rid];
+
+                if (region_ema_aging[rid] == 0.0 && raw_age != 0.0)
+                    region_ema_aging[rid] = raw_age;
+                else
+                    region_ema_aging[rid] = REGION_EMA_ALPHA * raw_age + (1.0 - REGION_EMA_ALPHA) * region_ema_aging[rid];
+            }
+
+            // compute EMA min/max across the regions present
+            double min_ema_cong = std::numeric_limits<double>::infinity();
+            double max_ema_cong = 0.0;
+            double min_ema_age = std::numeric_limits<double>::infinity();
+            double max_ema_age = 0.0;
+            for (auto &kv : raw_region_stats) {
+                int rid = kv.first;
+                double ec = region_ema_congestion[rid];
+                double ea = region_ema_aging[rid];
+                if (ec < min_ema_cong) min_ema_cong = ec;
+                if (ec > max_ema_cong) max_ema_cong = ec;
+                if (ea < min_ema_age) min_ema_age = ea;
+                if (ea > max_ema_age) max_ema_age = ea;
+            }
+
+            // second pass: populate cached stats with normalized combined metric
+            const double w_cong = 0.6;
+            const double w_age = 0.4;
+            for (auto &kv : raw_region_stats) {
+                gem5::ruby::garnet::GwoRegionStats grs;
+                int rid = kv.first;
+                grs.congestion = region_ema_congestion[rid];
+                grs.aging = region_ema_aging[rid];
+                grs.latency = kv.second.latency;
+                grs.bandwidth = kv.second.bandwidth;
+                // normalize EMA values to 0..1 for combined score
+                double cong_norm = 0.5;
+                if (max_ema_cong > min_ema_cong) cong_norm = (region_ema_congestion[rid] - min_ema_cong) / (max_ema_cong - min_ema_cong);
+                double age_norm = 0.5;
+                if (max_ema_age > min_ema_age) age_norm = (region_ema_aging[rid] - min_ema_age) / (max_ema_age - min_ema_age);
+                grs.combined = std::max(0.0, std::min(1.0, w_cong * cong_norm + w_age * age_norm));
+                cached_gwo_region_stats_custom[kv.first] = grs;
+            }
+#else
             for (auto &kv : raw_region_stats) {
                 gem5::ruby::garnet::GwoRegionStats grs;
                 grs.congestion = kv.second.congestion;
@@ -637,7 +772,8 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
                 grs.combined = kv.second.combined;
                 cached_gwo_region_stats_custom[kv.first] = grs;
             }
-            gwo_stats_refresh_counter_custom = 0;
+#endif
+            gwo_stats_refresh_counter = 0;
             region_data_collected = 0;
         } else {
             gwo_stats_refresh_counter_custom++;
@@ -653,19 +789,51 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
 
         auto scores = gem5::ruby::garnet::computeCandidateScores(candidate_infos, cached_gwo_region_stats_custom, local_gwo_params);
 
-        // Check for high congestion/aging to trigger Delta routing override
-        double peak_cong = 0.0;
-        double peak_age = 0.0;
-        for (const auto &ci : candidate_infos) {
-            if (ci.region_id != -1 && cached_gwo_region_stats_custom.count(ci.region_id)) {
-                const auto &rs = cached_gwo_region_stats_custom.at(ci.region_id);
-                if (rs.congestion > peak_cong) peak_cong = rs.congestion;
-                if (rs.aging > peak_age) peak_age = rs.aging;
+        // Apply per-router predicted congestion penalty to alpha and beta
+        // Assumption: get_predicted_congestion() returns 0..100 (percent).
+        // Convert to fraction and scale by the per-router penalty weight.
+        double pred_cong_frac = static_cast<double>(get_predicted_congestion()) / 100.0;
+        double penalty_weight = m_proactive_penalty_weight; // per-router tunable
+        for (auto &cs : scores) {
+            double penalty = pred_cong_frac * penalty_weight;
+            // subtract penalty and clamp to [0,1]
+            cs.alpha_norm = std::max(0.0, std::min(1.0, cs.alpha_norm - penalty));
+            cs.beta_norm = std::max(0.0, std::min(1.0, cs.beta_norm - penalty));
+        }
+
+        // Check predicted values to optionally trigger Delta routing override
+        // Use the per-router predicted values (0..100 / 0..1) and compare
+        // against the per-router thresholds. If exceeded, this will prefer
+        // the candidate with maximal delta_norm.
+        double predicted_cong = static_cast<double>(get_predicted_congestion()); // 0..100
+        double predicted_age = get_predicted_aging(); // 0..1
+
+        // If predictions indicate hotspot/aging, optionally boost delta contribution
+        bool trigger_delta_boost = (predicted_cong > static_cast<double>(m_proactive_delta_cong_threshold)) |
+                                   (predicted_age > m_proactive_delta_age_threshold);
+#ifdef PROACTIVE_GWO_EMA
+        // Additionally, if EMA model is enabled, allow regional EMA combined
+        // utility to trigger delta override. This makes the DELTA route choice
+        // responsive to aggregated regional signals even when the per-router
+        // predictor is not enabled.
+        const double EMA_DELTA_THRESHOLD = 0.7; // 0..1 normalized
+        for (const auto &cs : scores) {
+            if (cs.region_id != -1 && cached_gwo_region_stats_custom.count(cs.region_id)) {
+                const auto &grs = cached_gwo_region_stats_custom.at(cs.region_id);
+                if (grs.combined >= EMA_DELTA_THRESHOLD) { trigger_delta_boost = true; break; }
+            }
+        }
+#endif
+
+        if (trigger_delta_boost) {
+            double boost = m_proactive_delta_boost;
+            for (auto &cs : scores) {
+                cs.delta_norm = std::max(0.0, std::min(1.0, cs.delta_norm * boost));
             }
         }
 
         int chosen_link = -1;
-        if (peak_cong > DELTA_CONG_THRESHOLD || peak_age > DELTA_AGE_THRESHOLD) {
+        if (trigger_delta_boost) {
             double best_delta = -1.0;
             for (const auto &cs : scores) {
                 if (cs.delta_norm > best_delta) { best_delta = cs.delta_norm; chosen_link = cs.link; }
@@ -694,7 +862,7 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
                 if (cs.beta_norm > best_beta) { best_beta = cs.beta_norm; chosen_link = cs.link; }
             }
         } else {
-            chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params);
+            chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params, cached_gwo_region_stats_custom);
         }
 
         if (chosen_link != -1) {
@@ -741,6 +909,55 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
         auto raw_region_stats = parseRegionStatsFile(
             "src/mem/ruby/network/garnet/file_region_collated_stats.txt");
         cached_gwo_region_stats.clear();
+        // If EMA smoothing is enabled, update EMAs for all regions first,
+        // then compute a normalized combined utility and populate the cache.
+#ifdef PROACTIVE_GWO_EMA
+        for (auto &kv : raw_region_stats) {
+            int rid = kv.first;
+            double raw_cong = kv.second.congestion;
+            double raw_age = kv.second.aging;
+            if (region_ema_congestion[rid] == 0.0 && raw_cong != 0.0)
+                region_ema_congestion[rid] = raw_cong;
+            else
+                region_ema_congestion[rid] = REGION_EMA_ALPHA * raw_cong + (1.0 - REGION_EMA_ALPHA) * region_ema_congestion[rid];
+
+            if (region_ema_aging[rid] == 0.0 && raw_age != 0.0)
+                region_ema_aging[rid] = raw_age;
+            else
+                region_ema_aging[rid] = REGION_EMA_ALPHA * raw_age + (1.0 - REGION_EMA_ALPHA) * region_ema_aging[rid];
+        }
+
+        double min_ema_cong = std::numeric_limits<double>::infinity();
+        double max_ema_cong = 0.0;
+        double min_ema_age = std::numeric_limits<double>::infinity();
+        double max_ema_age = 0.0;
+        for (auto &kv : raw_region_stats) {
+            int rid = kv.first;
+            double ec = region_ema_congestion[rid];
+            double ea = region_ema_aging[rid];
+            if (ec < min_ema_cong) min_ema_cong = ec;
+            if (ec > max_ema_cong) max_ema_cong = ec;
+            if (ea < min_ema_age) min_ema_age = ea;
+            if (ea > max_ema_age) max_ema_age = ea;
+        }
+
+        const double w_cong = 0.6;
+        const double w_age = 0.4;
+        for (auto &kv : raw_region_stats) {
+            gem5::ruby::garnet::GwoRegionStats grs;
+            int rid = kv.first;
+            grs.congestion = region_ema_congestion[rid];
+            grs.aging = region_ema_aging[rid];
+            grs.latency = kv.second.latency;
+            grs.bandwidth = kv.second.bandwidth;
+            double cong_norm = 0.5;
+            if (max_ema_cong > min_ema_cong) cong_norm = (region_ema_congestion[rid] - min_ema_cong) / (max_ema_cong - min_ema_cong);
+            double age_norm = 0.5;
+            if (max_ema_age > min_ema_age) age_norm = (region_ema_aging[rid] - min_ema_age) / (max_ema_age - min_ema_age);
+            grs.combined = std::max(0.0, std::min(1.0, w_cong * cong_norm + w_age * age_norm));
+            cached_gwo_region_stats[kv.first] = grs;
+        }
+#else
         for (auto &kv : raw_region_stats) {
             gem5::ruby::garnet::GwoRegionStats grs;
             grs.congestion = kv.second.congestion;
@@ -750,6 +967,7 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             grs.combined = kv.second.combined;
             cached_gwo_region_stats[kv.first] = grs;
         }
+#endif
         gwo_stats_refresh_counter = 0;
         region_data_collected = 0;
     } else {
@@ -770,20 +988,40 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
 
         auto scores = gem5::ruby::garnet::computeCandidateScores(candidate_infos, cached_gwo_region_stats, local_gwo_params);
 
+        // Apply per-router predicted congestion penalty to alpha and beta
+        // Use the current router's predictor output (per-decision). See notes above.
+        double pred_cong_frac = static_cast<double>(get_predicted_congestion()) / 100.0;
+        double penalty_weight = m_proactive_penalty_weight; // per-router tunable
+        for (auto &cs : scores) {
+            double penalty = pred_cong_frac * penalty_weight;
+            cs.alpha_norm = std::max(0.0, std::min(1.0, cs.alpha_norm - penalty));
+            cs.beta_norm = std::max(0.0, std::min(1.0, cs.beta_norm - penalty));
+        }
+
         // Check for high congestion/aging to trigger Delta routing override
         double peak_cong = 0.0;
         double peak_age = 0.0;
         for (const auto &ci : candidate_infos) {
-            if (ci.region_id != -1 && cached_gwo_region_stats.count(ci.region_id)) {
-                const auto &rs = cached_gwo_region_stats.at(ci.region_id);
-                if (rs.congestion > peak_cong) peak_cong = rs.congestion;
-                if (rs.aging > peak_age) peak_age = rs.aging;
-            }
+            double predicted_cong = get_predicted_congestion();
+            double predicted_age = get_predicted_aging();
+            if (predicted_cong > peak_cong) peak_cong = predicted_cong;
+            if (predicted_age > peak_age) peak_age = predicted_age;
         }
 
     int chosen_link = -1;
-        // If congestion or aging is very high, choose Delta-best (avoid congestion/aging)
-        if (peak_cong > DELTA_CONG_THRESHOLD || peak_age > DELTA_AGE_THRESHOLD) {
+        // If predicted congestion or aging is sufficiently high, choose Delta-best (avoid congestion/aging)
+        bool ema_trigger = false;
+#ifdef PROACTIVE_GWO_EMA
+        const double EMA_DELTA_THRESHOLD = 0.7; // 0..1 normalized
+        for (const auto &ci : candidate_infos) {
+            if (ci.region_id != -1 && cached_gwo_region_stats.count(ci.region_id)) {
+                const auto &grs = cached_gwo_region_stats.at(ci.region_id);
+                if (grs.combined >= EMA_DELTA_THRESHOLD) { ema_trigger = true; break; }
+            }
+        }
+#endif
+        if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
+            get_predicted_aging() > m_proactive_delta_age_threshold || ema_trigger) {
             double best_delta = -1.0;
             for (const auto &cs : scores) {
                 if (cs.delta_norm > best_delta) { best_delta = cs.delta_norm; chosen_link = cs.link; }
@@ -812,8 +1050,7 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
                 if (cs.beta_norm > best_beta) { best_beta = cs.beta_norm; chosen_link = cs.link; }
             }
         } else {
-            // fallback: use combined scoring
-            chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params);
+            chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params, cached_gwo_region_stats);
         }
 
         if (chosen_link != -1) {
@@ -920,7 +1157,8 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
         // Decide whether to override with Delta routing when congestion or aging is high
         if (best_link != -1) {
             output_link = best_link;
-            if (max_cong > DELTA_CONG_THRESHOLD || max_age > DELTA_AGE_THRESHOLD) {
+            if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
+                get_predicted_aging() > m_proactive_delta_age_threshold) {
                 // build tuple list for delta helper
                 std::vector<std::tuple<int,double,double>> tuples;
                 for (auto &s : link_stats) tuples.emplace_back(s.link, s.cong, s.age);
@@ -1010,7 +1248,8 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
 
             if (best_beta_link != -1) {
             output_link = best_beta_link;
-            if (max_cong > DELTA_CONG_THRESHOLD || max_age > DELTA_AGE_THRESHOLD) {
+            if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
+                get_predicted_aging() > m_proactive_delta_age_threshold) {
                 std::vector<std::tuple<int,double,double>> tuples;
                 for (auto &b : beta_stats) tuples.emplace_back(b.link, b.cong, b.age);
                 int delta_link = pickDeltaFromLinkVals(tuples);
@@ -1275,7 +1514,7 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
             }
             int region_id = getRegionForRouter(next_router_id);
 
-            std::cout << "Link " << link << " -> router " << next_router_id << " alpha=" << norm_alpha << std::endl;
+            //std::cout << "Link " << link << " -> router " << next_router_id << " alpha=" << norm_alpha << std::endl;
 
             if (norm_alpha < best_alpha) {
                 best_alpha = norm_alpha;
@@ -1285,7 +1524,8 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
         // Decide whether to override with Delta routing when congestion or aging is high
         if (best_link != -1) {
             output_link = best_link;
-            if (max_cong > DELTA_CONG_THRESHOLD || max_age > DELTA_AGE_THRESHOLD) {
+            if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
+                get_predicted_aging() > m_proactive_delta_age_threshold) {
                 // build tuple list for delta helper
                 std::vector<std::tuple<int,double,double>> tuples;
                 for (auto &s : link_stats) tuples.emplace_back(s.link, s.cong, s.age);
@@ -1349,11 +1589,11 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
         }
 
         // Log all beta scores
-        std::cout << "Candidate beta scores: ";
-        for (auto &p : beta_stats) {
-            std::cout << "(link=" << p.link << ", beta=" << p.beta << ") ";
-        }
-        std::cout << std::endl;
+        //std::cout << "Candidate beta scores: ";
+        //for (auto &p : beta_stats) {
+            //std::cout << "(link=" << p.link << ", beta=" << p.beta << ") ";
+        //}
+        //std::cout << std::endl;
 
         for (auto &p : beta_stats) {
             int link = p.link;
@@ -1369,13 +1609,14 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
                 next_router_id = mid.getNum();
             }
             int region_id = getRegionForRouter(next_router_id);
-            std::cout << "Link " << link << " -> router " << next_router_id
-                      << " region " << region_id << " beta=" << beta << std::endl;
+            // std::cout << "Link " << link << " -> router " << next_router_id
+            //           << " region " << region_id << " beta=" << beta << std::endl;
         }
 
             if (best_beta_link != -1) {
             output_link = best_beta_link;
-            if (max_cong > DELTA_CONG_THRESHOLD || max_age > DELTA_AGE_THRESHOLD) {
+            if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
+                get_predicted_aging() > m_proactive_delta_age_threshold) {
                 std::vector<std::tuple<int,double,double>> tuples;
                 for (auto &b : beta_stats) tuples.emplace_back(b.link, b.cong, b.age);
                 int delta_link = pickDeltaFromLinkVals(tuples);
@@ -1430,11 +1671,11 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
         }
 
         // Log raw delta inputs
-        std::cout << "Candidate raw deltas (congestion, aging): ";
-        for (auto &lv : link_vals) {
-            std::cout << "(link=" << lv.link << ", cong=" << lv.cong << ", age=" << lv.age << ") ";
-        }
-        std::cout << std::endl;
+        // std::cout << "Candidate raw deltas (congestion, aging): ";
+        // for (auto &lv : link_vals) {
+        //     std::cout << "(link=" << lv.link << ", cong=" << lv.cong << ", age=" << lv.age << ") ";
+        // }
+        // std::cout << std::endl;
 
         // Normalize each metric into [1,10] and combine with weights
         const double w_cong = 0.5;
@@ -1472,10 +1713,10 @@ RoutingUnit::CustomRouting(int vnet, NetDest msg_destination, int dest_router)
             }
             int region_id = getRegionForRouter(next_router_id);
 
-            std::cout << "Link " << lv.link << " -> router " << next_router_id
-                      << " region " << region_id << " cong=" << lv.cong
-                      << " norm_cong=" << norm_cong << " age=" << lv.age
-                      << " norm_age=" << norm_age << " delta_score=" << delta_score << std::endl;
+            // std::cout << "Link " << lv.link << " -> router " << next_router_id
+            //           << " region " << region_id << " cong=" << lv.cong
+            //           << " norm_cong=" << norm_cong << " age=" << lv.age
+            //           << " norm_age=" << norm_age << " delta_score=" << delta_score << std::endl;
 
             if (delta_score < best_delta_score) {
                 best_delta_score = delta_score;
@@ -1527,6 +1768,8 @@ RoutingUnit::outportComputeXY(RouteInfo route,
     [[maybe_unused]] int num_rows = m_router->get_net_ptr()->getNumRows();
     int num_cols = m_router->get_net_ptr()->getNumCols();
     assert(num_rows > 0 && num_cols > 0);
+
+
 
     int my_id = m_router->get_id();
     int my_x = my_id % num_cols;

@@ -47,6 +47,15 @@
 #include "mem/ruby/network/garnet/flit.hh"
 #include "params/GarnetRouter.hh"
 
+//#define PROACTIVE_GWO_ENABLE
+// Uncomment to enable Tiney AI model regional smoothing
+#define PROACTIVE_GWO
+// Uncomment to enable Exponential Moving Average (EMA) regional smoothing
+// for proactive GWO advisory. This is independent of PROACTIVE_GWO and can
+// be toggled at compile-time via -DPROACTIVE_GWO_EMA or by uncommenting
+// the line below.
+//#define PROACTIVE_GWO_EMA
+
 namespace gem5
 {
 

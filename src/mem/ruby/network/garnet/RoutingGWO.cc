@@ -59,7 +59,8 @@ computeCandidateScores(const std::vector<CandidateInfo> &candidates,
             age = rs.aging;
             combined = rs.combined;
         } else {
-            // unknown region: set neutral small values so candidate is not unfairly favored
+            // unknown region:
+            //set neutral small values so candidate is not unfairly favored
             cong = 0.0;
             lat = 0.0;
             bw = 0.0;
@@ -69,7 +70,8 @@ computeCandidateScores(const std::vector<CandidateInfo> &candidates,
 
         // raw metrics
         cs.alpha_raw = cong + lat; // lower better
-        // effective bandwidth: prefer explicit bandwidth, else combined, else tiny proxy
+        // effective bandwidth: prefer explicit bandwidth,
+        //else combined, else tiny proxy
         double eff_bw = bw;
         if (eff_bw <= eps && combined > eps) eff_bw = combined;
         if (eff_bw <= eps) eff_bw = lat * 1e-3; // tiny fallback
@@ -124,7 +126,8 @@ computeCandidateScores(const std::vector<CandidateInfo> &candidates,
 }
 
 int pickBestLinkFromScores(const std::vector<CandidateScore> &scores,
-                           const GwoParams &params)
+                           const GwoParams &params,
+                           const std::map<int, GwoRegionStats> &region_stats)
 {
     if (scores.empty()) return -1;
 
@@ -148,16 +151,49 @@ int pickBestLinkFromScores(const std::vector<CandidateScore> &scores,
     }
 
     for (const auto &cs : scores) {
-        double combined = wa * cs.alpha_norm + wb * cs.beta_norm + wd * cs.delta_norm;
+        // Determine per-candidate delta multiplier based on regional predicted
+        // congestion/aging. If region stats indicate a hotspot, boost the
+        // delta contribution to prioritize avoidance.
+        double delta_multiplier = 1.0;
+        if (cs.region_id != -1 && region_stats.count(cs.region_id)) {
+            const GwoRegionStats &rs = region_stats.at(cs.region_id);
+#ifdef PROACTIVE_GWO_EMA
+            // When EMA aggregation is enabled, `rs.combined` is expected to be
+            // a normalized [0,1] utility combining congestion and aging.
+            // Use it to smoothly scale the delta contribution. We map
+            // combined==0 -> multiplier 1.0 (no boost), combined==1 ->
+            // multiplier MAX_BOOST (max boost). This avoids hard thresholds
+            // and makes delta influence proportional to the predicted
+            // regional severity.
+            if (params.w_delta > 0.0) {
+                const double MAX_BOOST = 2.0; // multiplier will be in [1.0, MAX_BOOST]
+                double comb = clamp01(rs.combined);
+                delta_multiplier = 1.0 + comb * (MAX_BOOST - 1.0);
+            } else {
+                delta_multiplier = 1.0;
+            }
+#else
+            // Tunable thresholds (congestion expected in arbitrary units;
+            // aging normalized 0..1). These are conservative defaults.
+            const double CONG_BOOST_THRESHOLD = 75.0;
+            const double AGE_BOOST_THRESHOLD = 0.7;
+            if (rs.congestion > CONG_BOOST_THRESHOLD || rs.aging > AGE_BOOST_THRESHOLD) {
+                delta_multiplier = params.w_delta > 0 ? 1.5 : 1.0; // boost by 1.5 when delta weight exists
+            }
+#endif
+        }
+
+        double combined = wa * cs.alpha_norm + wb * cs.beta_norm + wd * cs.delta_norm * delta_multiplier;
         if (do_log) {
-            // std::cout << std::fixed << std::setprecision(4)
-            //           << " link=" << cs.link
-            //           << " nxt=" << cs.next_router
-            //           << " reg=" << cs.region_id
-            //           << " alpha=" << cs.alpha_norm
-            //           << " beta=" << cs.beta_norm
-            //           << " delta=" << cs.delta_norm
-            //           << " comb=" << combined << "\n";
+            std::cout << std::fixed << std::setprecision(4)
+                      << "[RoutingGWO] link=" << cs.link
+                      << " nxt=" << cs.next_router
+                      << " reg=" << cs.region_id
+                      << " alpha=" << cs.alpha_norm
+                      << " beta=" << cs.beta_norm
+                      << " delta=" << cs.delta_norm
+                      << " delta_mul=" << delta_multiplier
+                      << " combined=" << combined << "\n";
         }
         if (combined > best_score) {
             best_score = combined;

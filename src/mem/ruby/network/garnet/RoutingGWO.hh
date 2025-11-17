@@ -63,7 +63,8 @@ computeCandidateScores(const std::vector<CandidateInfo> &candidates,
                        const GwoParams &params);
 
 int pickBestLinkFromScores(const std::vector<CandidateScore> &scores,
-                           const GwoParams &params);
+                           const GwoParams &params,
+                           const std::map<int, GwoRegionStats> &region_stats);
 
 void updateWeightsGWO(GwoParams &params,
                       const std::vector<CandidateScore> &recent_scores,

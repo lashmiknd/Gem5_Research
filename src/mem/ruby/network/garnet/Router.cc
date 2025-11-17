@@ -60,6 +60,18 @@ double region_stress[NUM_REGIONS] = {0.0};
 
 // ...existing code...
 
+#ifdef PROACTIVE_GWO_EMA
+// EMA storage for regional smoothing of congestion and aging. These arrays
+// hold the running exponential moving averages for each region (indexed by
+// region id 0..NUM_REGIONS-1). Controlled by PROACTIVE_GWO_EMA guard.
+double region_ema_congestion[NUM_REGIONS] = {0.0};
+double region_ema_aging[NUM_REGIONS] = {0.0};
+// Default smoothing factor (alpha) for EMA: new = alpha*raw + (1-alpha)*prev
+// Externally visible EMA alpha (external linkage) so other translation units
+// can reference it when PROACTIVE_GWO_EMA is enabled.
+extern const double REGION_EMA_ALPHA = 0.3;
+#endif
+
 // Forward declaration for neighbor region helper (ensure visible before collateStats)
 std::vector<int> get_neighbor_regions(int region_idx);
 
@@ -183,6 +195,48 @@ Router::wakeup()
 
     // Record stats every cycle
     collateStats();
+
+    // --- Proactive sampling: collect per-router buffer occupancy and activity
+    // Compute total buffer occupancy across input virtual channels
+    int total_buffers = 0;
+    int occupied = 0;
+    double total_activity = 0.0;
+    for (int i = 0; i < m_input_unit.size(); ++i) {
+        InputUnit *iu = m_input_unit[i].get();
+        // Sum buffer sizes across VCs
+    int vcs = get_vc_per_vnet() * get_num_vnets();
+        for (int vc = 0; vc < vcs; ++vc) {
+            occupied += iu->getVirtualChannel(vc).getBufferSize();
+            total_buffers += 1; // counting VCs as buffer slots (approx)
+        }
+        // Activity: sum reads+writes across vnets
+    for (int v = 0; v < get_num_vnets(); ++v) {
+            total_activity += iu->get_buf_read_activity(v);
+            total_activity += iu->get_buf_write_activity(v);
+        }
+    }
+
+    uint8_t buffer_occupancy_percent = 0;
+    if (total_buffers > 0) {
+        // Scale occupancy to 0..100
+        double frac = static_cast<double>(occupied) / static_cast<double>(total_buffers);
+        if (frac > 1.0) frac = 1.0;
+        buffer_occupancy_percent = static_cast<uint8_t>(frac * 100.0);
+    }
+
+    // Normalize activity into 0..100 by a heuristic scaling (clamp)
+    double activity_norm = total_activity; // this is heuristic; fine for baseline
+    if (activity_norm > 100.0)
+        activity_norm = 100.0;
+    uint8_t activity_percent = static_cast<uint8_t>(activity_norm);
+
+    // Sample into the routing unit history
+    routingUnit.sample_and_update_history(buffer_occupancy_percent, activity_percent);
+
+#ifdef PROACTIVE_GWO
+    // Run predictor (it will internally check sample interval)
+    routingUnit.run_proactive_predictor();
+#endif
 
     // check for incoming flits
     for (int inport = 0; inport < m_input_unit.size(); inport++) {
@@ -345,7 +399,7 @@ Router::collateStats()
         }
         stats_file_cleared = true;
     }
-    
+
     for (int j = 0; j < m_virtual_networks; j++) {
         for (int i = 0; i < m_input_unit.size(); i++) {
             m_buffer_reads += m_input_unit[i]->get_buf_read_activity(j);
