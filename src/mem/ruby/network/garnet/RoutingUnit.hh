@@ -92,7 +92,8 @@ class RoutingUnit
     // get output port from routing table
     int  lookupRoutingTable(int vnet, NetDest net_dest, int dest_router);
     int  CustomRouting(int vnet, NetDest net_dest, int dest_router);
-    int  GWORouting(int vnet, NetDest net_dest, int dest_router);
+    int  GWORouting(int vnet, NetDest net_dest, int dest_router,
+            const RouteInfo &route);
 
     // Topology-specific direction based routing
     void addInDirection(PortDirection inport_dirn, int inport);

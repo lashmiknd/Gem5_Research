@@ -34,10 +34,12 @@
 
 
 #include "mem/ruby/network/garnet/Router.hh"
+#include <map>
 #include "debug/RubyNetwork.hh"
 #include "mem/ruby/network/garnet/CreditLink.hh"
 #include "mem/ruby/network/garnet/GarnetNetwork.hh"
 #include "mem/ruby/network/garnet/InputUnit.hh"
+#include "mem/ruby/network/garnet/NetworkInterface.hh"
 #include "mem/ruby/network/garnet/NetworkLink.hh"
 #include "mem/ruby/network/garnet/OutputUnit.hh"
 #include "mem/ruby/network/garnet/RoutingUnit.hh"
@@ -108,6 +110,18 @@ std::vector<Region> regions = {
     {86, {56,57,60,61}, {}},
     {87, {58,59,62,63}, {}}
 };
+
+// Latest router-level monitored occupancy snapshot (0..100).
+static std::map<int, uint8_t> g_router_O_snapshot;
+// Latest router-level monitored utilization snapshot (0..100).
+static std::map<int, uint8_t> g_router_U_snapshot;
+// Latest router-level aging proxy snapshot (0..1).
+static std::map<int, double> g_router_A_snapshot;
+// Last valid region-level latency degradation (for carry-forward when no
+// destination routers deliver in the current interval).
+static std::map<int, double> g_region_last_L;
+static uint64_t g_last_region_congestion_tick = 0;
+static bool g_region_congestion_file_cleared = false;
 
 std::vector<int> get_neighbor_regions(int region_idx) {
     // Each region's NoI router is regions[region_idx].noi_router
@@ -196,42 +210,47 @@ Router::wakeup()
     // Record stats every cycle
     collateStats();
 
-    // --- Proactive sampling: collect per-router buffer occupancy and activity
-    // Compute total buffer occupancy across input virtual channels
+    uint8_t activity_percent = 0;
+
+#if monitoring_enabled
+    // Keep O_r/activity sampling local for predictor compatibility.
     int total_buffers = 0;
     int occupied = 0;
     double total_activity = 0.0;
+    int vcs = get_vc_per_vnet() * get_num_vnets();
     for (int i = 0; i < m_input_unit.size(); ++i) {
         InputUnit *iu = m_input_unit[i].get();
-        // Sum buffer sizes across VCs
-    int vcs = get_vc_per_vnet() * get_num_vnets();
         for (int vc = 0; vc < vcs; ++vc) {
             occupied += iu->getVirtualChannel(vc).getBufferSize();
-            total_buffers += 1; // counting VCs as buffer slots (approx)
+            total_buffers += 1;
         }
-        // Activity: sum reads+writes across vnets
-    for (int v = 0; v < get_num_vnets(); ++v) {
+        for (int v = 0; v < get_num_vnets(); ++v) {
             total_activity += iu->get_buf_read_activity(v);
             total_activity += iu->get_buf_write_activity(v);
         }
     }
 
-    uint8_t buffer_occupancy_percent = 0;
+    m_O_r = 0;
     if (total_buffers > 0) {
-        // Scale occupancy to 0..100
         double frac = static_cast<double>(occupied) / static_cast<double>(total_buffers);
         if (frac > 1.0) frac = 1.0;
-        buffer_occupancy_percent = static_cast<uint8_t>(frac * 100.0);
+        m_O_r = static_cast<uint8_t>(frac * 100.0);
     }
 
-    // Normalize activity into 0..100 by a heuristic scaling (clamp)
-    double activity_norm = total_activity; // this is heuristic; fine for baseline
+    double activity_norm = total_activity;
     if (activity_norm > 100.0)
         activity_norm = 100.0;
-    uint8_t activity_percent = static_cast<uint8_t>(activity_norm);
+    activity_percent = static_cast<uint8_t>(activity_norm);
+#else
+    m_O_r = 0;
+    m_U_r = 0;
+    m_S_r = 0;
+    m_W_r = 0;
+    activity_percent = 0;
+#endif
 
     // Sample into the routing unit history
-    routingUnit.sample_and_update_history(buffer_occupancy_percent, activity_percent);
+    routingUnit.sample_and_update_history(m_O_r, activity_percent);
 
 #ifdef PROACTIVE_GWO
     // Run predictor (it will internally check sample interval)
@@ -314,6 +333,43 @@ PortDirection
 Router::getOutportDirection(int outport)
 {
     return m_output_unit[outport]->get_direction();
+}
+
+double
+Router::sampleOutportUtilization(int outport)
+{
+    if (outport < 0 || outport >= static_cast<int>(m_output_unit.size())) {
+        return 0.0;
+    }
+
+    struct PortUtilSampleState {
+        uint64_t last_cycle = 0;
+        uint64_t last_link_util = 0;
+    };
+    static std::map<std::pair<int, int>, PortUtilSampleState> util_state;
+
+    const uint64_t now_cycle = static_cast<uint64_t>(curCycle());
+    const auto key = std::make_pair(m_id, outport);
+    const uint64_t cur_link_util =
+        static_cast<uint64_t>(m_output_unit[outport]->get_link_utilization());
+
+    double util = static_cast<double>(m_U_r) / 100.0;
+    auto &st = util_state[key];
+    if (st.last_cycle > 0 && now_cycle > st.last_cycle) {
+        const uint64_t delta_cycles = now_cycle - st.last_cycle;
+        uint64_t delta_flits = 0;
+        if (cur_link_util >= st.last_link_util) {
+            delta_flits = cur_link_util - st.last_link_util;
+        } else {
+            delta_flits = cur_link_util;
+        }
+        util = std::min(1.0,
+            static_cast<double>(delta_flits) / static_cast<double>(delta_cycles));
+    }
+
+    st.last_cycle = now_cycle;
+    st.last_link_util = cur_link_util;
+    return std::max(0.0, std::min(1.0, util));
 }
 
 PortDirection
@@ -554,9 +610,9 @@ Router::collateStats()
                     double alpha = 0.5;
                     double utility_combined = alpha * utility_lat + (1.0 - alpha) * utility_bw;
 
-                    fprintf(freg, "Region %d: Congestion=%.4f, Aging=%d, AvgTemperature=%.2f, Utility_lat=%.4f, Utility_bw=%.4f, Utility_combined=%.4f\n", r, region_congestion, aging, avg_temp, utility_lat, utility_bw, utility_combined);
+                    //fprintf(freg, "Region %d: Congestion=%.4f, Aging=%d, AvgTemperature=%.2f, Utility_lat=%.4f, Utility_bw=%.4f, Utility_combined=%.4f\n", r, region_congestion, aging, avg_temp, utility_lat, utility_bw, utility_combined);
                 }
-                fprintf(freg, "---\n");
+                //fprintf(freg, "---\n");
                 fclose(freg);
 
                 // Reset all region stats arrays to zero
@@ -596,6 +652,268 @@ Router::collateStats()
 
         }
     }
+
+#if monitoring_enabled
+    // Derive monitored metrics from collateStats deltas so they track
+    // the same activity visible in collated_router_stats.txt.
+    const double O_NORM = 64.0;
+    const double U_NORM = 32.0;
+    const double W_NORM = 64.0;
+    const double T_MAX = 120.0;
+    const double GAMMA_T = 0.5;
+    const double GAMMA_U = 0.5;
+    const uint64_t TEMP_WINDOW_TICKS = 10000;
+
+    const double occ_signal = static_cast<double>(d_reads + d_writes);
+    const double util_signal = static_cast<double>(d_outarb + d_xbar);
+    const double hol_signal = std::max(0.0, occ_signal - util_signal);
+
+    m_O_r = static_cast<uint8_t>(std::min(100.0, (100.0 * occ_signal) / O_NORM));
+    m_U_r = static_cast<uint8_t>(std::min(100.0, (100.0 * util_signal) / U_NORM));
+
+    // Credit-starvation intensity: fraction of active out-VCs that have
+    // zero downstream credits at this collate point.
+    int active_out_vcs = 0;
+    int starved_out_vcs = 0;
+    for (int outport = 0; outport < static_cast<int>(m_output_unit.size()); ++outport) {
+        auto *ou = m_output_unit[outport].get();
+        int out_vcs = ou->getVcsPerVnet() * get_num_vnets();
+        for (int vc = 0; vc < out_vcs; ++vc) {
+            if (!ou->is_vc_idle(vc, curTick())) {
+                active_out_vcs++;
+                if (ou->get_credit_count(vc) == 0) {
+                    starved_out_vcs++;
+                }
+            }
+        }
+    }
+    if (active_out_vcs > 0) {
+        m_S_r = static_cast<uint8_t>(std::min(100.0,
+            (100.0 * static_cast<double>(starved_out_vcs)) /
+            static_cast<double>(active_out_vcs)));
+    } else {
+        m_S_r = 0;
+    }
+
+    m_W_r = static_cast<uint8_t>(std::min(100.0, (100.0 * hol_signal) / W_NORM));
+
+    // Window-averaged thermal state T_r from the thermal model.
+    if (m_temp_window_start == 0)
+        m_temp_window_start = curTick();
+    m_temp_window_sum += m_router_temp;
+    m_temp_window_samples++;
+
+    if ((curTick() - m_temp_window_start) >= TEMP_WINDOW_TICKS &&
+        m_temp_window_samples > 0) {
+        m_T_r_window_avg = m_temp_window_sum / static_cast<double>(m_temp_window_samples);
+        m_temp_window_sum = 0.0;
+        m_temp_window_samples = 0;
+        m_temp_window_start = curTick();
+    } else if (m_temp_window_samples > 0) {
+        m_T_r_window_avg = m_temp_window_sum / static_cast<double>(m_temp_window_samples);
+    }
+
+    // Activity-based compact aging proxy:
+    // A_r = gamma_T * (T_r / T_max) + gamma_U * U_r_norm
+    const double U_r_norm = static_cast<double>(m_U_r) / 100.0;
+    const double T_r_norm = std::max(0.0, std::min(1.0, m_T_r_window_avg / T_MAX));
+    m_A_r = GAMMA_T * T_r_norm + GAMMA_U * U_r_norm;
+    m_A_r = std::max(0.0, std::min(1.0, m_A_r));
+
+    static bool monitor_file_cleared = false;
+    if (!monitor_file_cleared) {
+        if (FILE *fclear = fopen("src/mem/ruby/network/garnet/router_monitoring_stats.txt", "w")) {
+            fprintf(fclear, "Tick RouterID O_r U_r S_r W_r T_r_window_avg A_r AvgSigmaWindow SigmaSamplesWindow\n");
+            fclose(fclear);
+        }
+        monitor_file_cleared = true;
+    }
+
+    double avg_sigma_window = 0.0;
+    uint64_t sigma_samples_window = 0;
+    if (g_router_avg_sigma_window.count(m_id)) {
+        avg_sigma_window = g_router_avg_sigma_window[m_id];
+    }
+    if (g_router_sigma_window_samples.count(m_id)) {
+        sigma_samples_window = g_router_sigma_window_samples[m_id];
+    }
+
+    if (FILE *fmon = fopen("src/mem/ruby/network/garnet/router_monitoring_stats.txt", "a")) {
+        fprintf(fmon, "%lu %d %u %u %u %u %.6f %.6f %.6f %llu\n",
+                (unsigned long)curTick(), m_id,
+                (unsigned)m_O_r, (unsigned)m_U_r,
+                (unsigned)m_S_r, (unsigned)m_W_r,
+            m_T_r_window_avg,
+            m_A_r,
+                avg_sigma_window,
+                (unsigned long long)sigma_samples_window);
+        fclose(fmon);
+    }
+
+    // ---------------- Region aggregate metrics every 500 ticks ----------------
+    // C_R(t) = (1/|V_R|) * sum_{r in V_R} O_r(t), where O_r in [0,1].
+    g_router_O_snapshot[m_id] = m_O_r;
+    g_router_U_snapshot[m_id] = m_U_r;
+    g_router_A_snapshot[m_id] = m_A_r;
+
+    const uint64_t REGION_CONGESTION_INTERVAL_TICKS = 500;
+    if ((uint64_t)curTick() - g_last_region_congestion_tick >=
+        REGION_CONGESTION_INTERVAL_TICKS) {
+
+        if (!g_region_congestion_file_cleared) {
+            if (FILE *fclear = fopen("src/mem/ruby/network/garnet/region_aggregate_stats.txt", "w")) {
+                fprintf(fclear, "Tick RecType RegionID NeighborID C_R B_R A_R L_R D1 Deff\n");
+                fclose(fclear);
+            }
+            g_region_congestion_file_cleared = true;
+        }
+
+        if (FILE *freg = fopen("src/mem/ruby/network/garnet/region_aggregate_stats.txt", "a")) {
+            std::vector<double> region_c(NUM_REGIONS, 0.0);
+            std::vector<double> region_b(NUM_REGIONS, 0.0);
+            std::vector<double> region_a(NUM_REGIONS, 0.0);
+            std::vector<double> region_l(NUM_REGIONS, 0.0);
+
+            for (int r = 0; r < NUM_REGIONS; ++r) {
+                double sum_or = 0.0;
+                double sum_ur = 0.0;
+                double sum_ar = 0.0;
+                double sum_local_avg_sigma = 0.0;
+                int delivered_router_count = 0;
+                int region_router_count = 1 + (int)regions[r].chiplet_routers.size();
+
+                // NoI router contribution
+                auto noi_it = g_router_O_snapshot.find(regions[r].noi_router);
+                if (noi_it != g_router_O_snapshot.end()) {
+                    sum_or += static_cast<double>(noi_it->second) / 100.0;
+                }
+                auto noi_uit = g_router_U_snapshot.find(regions[r].noi_router);
+                if (noi_uit != g_router_U_snapshot.end()) {
+                    sum_ur += static_cast<double>(noi_uit->second) / 100.0;
+                }
+                auto noi_ait = g_router_A_snapshot.find(regions[r].noi_router);
+                if (noi_ait != g_router_A_snapshot.end()) {
+                    sum_ar += noi_ait->second;
+                }
+                if (g_router_sigma_interval_count.count(regions[r].noi_router) &&
+                    g_router_sigma_interval_count[regions[r].noi_router] > 0) {
+                    double avg_sigma_noi = g_router_sigma_interval_sum[regions[r].noi_router] /
+                        static_cast<double>(g_router_sigma_interval_count[regions[r].noi_router]);
+                    sum_local_avg_sigma += avg_sigma_noi;
+                    delivered_router_count++;
+                }
+
+                // Chiplet router contributions
+                for (int chiplet_router : regions[r].chiplet_routers) {
+                    auto it = g_router_O_snapshot.find(chiplet_router);
+                    if (it != g_router_O_snapshot.end()) {
+                        sum_or += static_cast<double>(it->second) / 100.0;
+                    }
+                    auto uit = g_router_U_snapshot.find(chiplet_router);
+                    if (uit != g_router_U_snapshot.end()) {
+                        sum_ur += static_cast<double>(uit->second) / 100.0;
+                    }
+                    auto ait = g_router_A_snapshot.find(chiplet_router);
+                    if (ait != g_router_A_snapshot.end()) {
+                        sum_ar += ait->second;
+                    }
+                    if (g_router_sigma_interval_count.count(chiplet_router) &&
+                        g_router_sigma_interval_count[chiplet_router] > 0) {
+                        double avg_sigma_router = g_router_sigma_interval_sum[chiplet_router] /
+                            static_cast<double>(g_router_sigma_interval_count[chiplet_router]);
+                        sum_local_avg_sigma += avg_sigma_router;
+                        delivered_router_count++;
+                    }
+                }
+
+                double c_r = 0.0;
+                double avg_ur = 0.0;
+                double a_r = 0.0;
+                double l_r = 0.0;
+                if (region_router_count > 0) {
+                    c_r = sum_or / static_cast<double>(region_router_count);
+                    avg_ur = sum_ur / static_cast<double>(region_router_count);
+                    a_r = sum_ar / static_cast<double>(region_router_count);
+                }
+                if (delivered_router_count > 0) {
+                    l_r = sum_local_avg_sigma / static_cast<double>(delivered_router_count);
+                    g_region_last_L[r] = l_r;
+                } else if (g_region_last_L.count(r)) {
+                    // Keep the latest meaningful degradation estimate when
+                    // this interval has no deliveries for the region.
+                    l_r = g_region_last_L[r];
+                }
+
+                // B_R(t) = 1 - mean(U_r)
+                double b_r = 1.0 - avg_ur;
+                if (b_r < 0.0) b_r = 0.0;
+                if (b_r > 1.0) b_r = 1.0;
+                if (a_r < 0.0) a_r = 0.0;
+                if (a_r > 1.0) a_r = 1.0;
+
+                region_c[r] = c_r;
+                region_b[r] = b_r;
+                region_a[r] = a_r;
+                region_l[r] = l_r;
+
+                fprintf(freg, "%lu REGION %d -1 %.6f %.6f %.6f %.6f -1.000000 -1.000000\n",
+                        (unsigned long)curTick(), r, c_r, b_r, a_r, l_r);
+            }
+
+            // Directional utility state per inter-region exit:
+            // D1(R->R') = (2*C(R') + L(R') + (1-B(R')) + 2*A(R')) / 6
+            // Deff(R->R') = D1(R->R') + eta * min_{R'' in N(R')\{R}} D1(R'->R'')
+            const double ETA_CONT = 0.30;
+            auto d1_to_region = [&](int to_region) -> double {
+                double d1 = (2.0 * region_c[to_region] +
+                             region_l[to_region] +
+                             (1.0 - region_b[to_region]) +
+                             2.0 * region_a[to_region]) / 6.0;
+                if (d1 < 0.0) d1 = 0.0;
+                if (d1 > 1.0) d1 = 1.0;
+                return d1;
+            };
+
+            for (int r = 0; r < NUM_REGIONS; ++r) {
+                std::vector<int> nbrs = get_neighbor_regions(r);
+                for (int rp : nbrs) {
+                    double d1 = d1_to_region(rp);
+
+                    double continuation_min = 0.0;
+                    bool has_cont = false;
+                    std::vector<int> rp_nbrs = get_neighbor_regions(rp);
+                    for (int rpp : rp_nbrs) {
+                        if (rpp == r) {
+                            continue;
+                        }
+                        double cand = d1_to_region(rpp);
+                        if (!has_cont || cand < continuation_min) {
+                            continuation_min = cand;
+                            has_cont = true;
+                        }
+                    }
+
+                    double deff = d1;
+                    if (has_cont) {
+                        deff += ETA_CONT * continuation_min;
+                    }
+                    if (deff < 0.0) deff = 0.0;
+                    if (deff > 1.3) deff = 1.3;
+
+                    fprintf(freg, "%lu DIR %d %d -1.000000 -1.000000 -1.000000 -1.000000 %.6f %.6f\n",
+                            (unsigned long)curTick(), r, rp, d1, deff);
+                }
+            }
+            fclose(freg);
+        }
+
+        // Start a new region-level latency interval window.
+        g_router_sigma_interval_sum.clear();
+        g_router_sigma_interval_count.clear();
+
+        g_last_region_congestion_tick = (uint64_t)curTick();
+    }
+#endif
 }
 
 void

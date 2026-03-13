@@ -84,6 +84,12 @@ class OutputUnit : public Consumer
         return m_out_link->get_id();
     }
 
+    inline unsigned int
+    get_link_utilization() const
+    {
+      return m_out_link ? m_out_link->getLinkUtilization() : 0;
+    }
+
     inline void
     set_vc_state(VC_state_type state, int vc, Tick curTime)
     {

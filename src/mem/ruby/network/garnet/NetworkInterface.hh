@@ -34,6 +34,8 @@
 #define __MEM_RUBY_NETWORK_GARNET_0_NETWORKINTERFACE_HH__
 
 #include <iostream>
+#include <map>
+#include <cstdint>
 #include <vector>
 
 #include "mem/ruby/common/Consumer.hh"
@@ -59,6 +61,11 @@ namespace garnet
 {
 
 class flitBuffer;
+
+extern std::map<int, double> g_router_avg_sigma_window;
+extern std::map<int, uint64_t> g_router_sigma_window_samples;
+extern std::map<int, double> g_router_sigma_interval_sum;
+extern std::map<int, uint64_t> g_router_sigma_interval_count;
 
 class NetworkInterface : public ClockedObject, public Consumer
 {

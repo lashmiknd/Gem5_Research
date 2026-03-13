@@ -7174,3 +7174,497 @@ Region 21: Congestion=5832.0000, Aging=54, AvgTemperature=547.10, Utility_lat=0.
 Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0005, Utility_bw=0.5122, Utility_combined=0.2563
 Region 23: Congestion=165.2000, Aging=39, AvgTemperature=73.39, Utility_lat=0.0039, Utility_bw=0.7618, Utility_combined=0.3829
 ---
+Tick: 9524500
+Region 0: Congestion=55976.8000, Aging=679, AvgTemperature=1467.67, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=12852.8000, Aging=340, AvgTemperature=701.24, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=21634.0000, Aging=104, AvgTemperature=1079.09, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=483.6000, Aging=53, AvgTemperature=102.05, Utility_lat=0.0001, Utility_bw=0.1330, Utility_combined=0.0666
+Region 4: Congestion=1029.2000, Aging=66, AvgTemperature=129.16, Utility_lat=0.0004, Utility_bw=0.0000, Utility_combined=0.0002
+Region 5: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=790.4000, Aging=52, AvgTemperature=102.66, Utility_lat=0.0000, Utility_bw=0.0620, Utility_combined=0.0310
+Region 7: Congestion=112.8000, Aging=28, AvgTemperature=53.27, Utility_lat=0.0001, Utility_bw=0.2673, Utility_combined=0.1337
+Region 8: Congestion=32768.0000, Aging=128, AvgTemperature=1341.56, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=227.2000, Aging=40, AvgTemperature=75.52, Utility_lat=0.0001, Utility_bw=0.2743, Utility_combined=0.1372
+Region 10: Congestion=96.4000, Aging=29, AvgTemperature=53.24, Utility_lat=0.0007, Utility_bw=0.3893, Utility_combined=0.1950
+Region 11: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=1800.0000, Aging=30, AvgTemperature=298.84, Utility_lat=0.0004, Utility_bw=0.0000, Utility_combined=0.0002
+Region 13: Congestion=4.4000, Aging=7, AvgTemperature=9.02, Utility_lat=0.0014, Utility_bw=0.5124, Utility_combined=0.2569
+Region 14: Congestion=824.8000, Aging=56, AvgTemperature=108.74, Utility_lat=0.0001, Utility_bw=0.0745, Utility_combined=0.0373
+Region 15: Congestion=5832.0000, Aging=54, AvgTemperature=547.10, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 16: Congestion=49.6000, Aging=18, AvgTemperature=32.13, Utility_lat=0.0006, Utility_bw=0.6479, Utility_combined=0.3243
+Region 17: Congestion=37.6000, Aging=20, AvgTemperature=35.11, Utility_lat=0.0007, Utility_bw=0.5769, Utility_combined=0.2888
+Region 18: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0002
+Region 19: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0011, Utility_bw=0.5646, Utility_combined=0.2829
+Region 20: Congestion=295.6000, Aging=31, AvgTemperature=59.64, Utility_lat=0.0003, Utility_bw=0.2751, Utility_combined=0.1377
+Region 21: Congestion=9248.0000, Aging=68, AvgTemperature=694.04, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0003, Utility_bw=0.5160, Utility_combined=0.2582
+Region 23: Congestion=152.0000, Aging=38, AvgTemperature=71.36, Utility_lat=0.0041, Utility_bw=0.7730, Utility_combined=0.3886
+---
+Tick: 21407000
+Region 0: Congestion=165236.0000, Aging=658, AvgTemperature=1646.95, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=31720.8000, Aging=292, AvgTemperature=645.76, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=64422.0000, Aging=105, AvgTemperature=1159.67, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=2124.8000, Aging=58, AvgTemperature=120.34, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=2292.8000, Aging=46, AvgTemperature=92.66, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 5: Congestion=11094.0000, Aging=43, AvgTemperature=452.53, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=2322.0000, Aging=53, AvgTemperature=110.73, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=308.8000, Aging=28, AvgTemperature=56.66, Utility_lat=0.0000, Utility_bw=0.1542, Utility_combined=0.0771
+Region 8: Congestion=104144.0000, Aging=134, AvgTemperature=1542.74, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=688.0000, Aging=44, AvgTemperature=89.45, Utility_lat=0.0000, Utility_bw=0.0646, Utility_combined=0.0323
+Region 10: Congestion=171.2000, Aging=22, AvgTemperature=44.38, Utility_lat=0.0003, Utility_bw=0.2364, Utility_combined=0.1183
+Region 11: Congestion=9102.0000, Aging=37, AvgTemperature=388.50, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=7448.0000, Aging=38, AvgTemperature=395.20, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=107.6000, Aging=29, AvgTemperature=58.26, Utility_lat=0.0003, Utility_bw=0.3542, Utility_combined=0.1773
+Region 14: Congestion=4543.2000, Aging=94, AvgTemperature=197.24, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=19706.0000, Aging=59, AvgTemperature=629.88, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=171.2000, Aging=22, AvgTemperature=44.38, Utility_lat=0.0002, Utility_bw=0.5303, Utility_combined=0.2653
+Region 17: Congestion=105.2000, Aging=19, AvgTemperature=38.24, Utility_lat=0.0003, Utility_bw=0.4929, Utility_combined=0.2466
+Region 18: Congestion=9546.0000, Aging=43, AvgTemperature=449.44, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=103.6000, Aging=29, AvgTemperature=56.25, Utility_lat=0.0003, Utility_bw=0.3137, Utility_combined=0.1570
+Region 20: Congestion=842.4000, Aging=52, AvgTemperature=103.77, Utility_lat=0.0001, Utility_bw=0.0471, Utility_combined=0.0236
+Region 21: Congestion=23638.0000, Aging=61, AvgTemperature=647.76, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=164.0000, Aging=18, AvgTemperature=36.36, Utility_lat=0.0001, Utility_bw=0.4605, Utility_combined=0.2303
+Region 23: Congestion=176.4000, Aging=17, AvgTemperature=34.38, Utility_lat=0.0032, Utility_bw=0.7127, Utility_combined=0.3580
+---
+Tick: 21128500
+Region 0: Congestion=215429.6000, Aging=1325, AvgTemperature=3076.87, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=62263.6000, Aging=724, AvgTemperature=1566.44, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=99674.0000, Aging=224, AvgTemperature=2425.62, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=2067.6000, Aging=101, AvgTemperature=201.30, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=3399.2000, Aging=113, AvgTemperature=223.97, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 5: Congestion=14792.0000, Aging=86, AvgTemperature=885.27, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=1349.6000, Aging=72, AvgTemperature=143.81, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=390.4000, Aging=52, AvgTemperature=101.86, Utility_lat=0.0000, Utility_bw=0.1392, Utility_combined=0.0696
+Region 8: Congestion=116780.0000, Aging=242, AvgTemperature=2644.00, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=915.2000, Aging=84, AvgTemperature=164.96, Utility_lat=0.0000, Utility_bw=0.0144, Utility_combined=0.0072
+Region 10: Congestion=321.6000, Aging=54, AvgTemperature=103.73, Utility_lat=0.0002, Utility_bw=0.1459, Utility_combined=0.0731
+Region 11: Congestion=12800.0000, Aging=80, AvgTemperature=821.24, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=9800.0000, Aging=70, AvgTemperature=715.16, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=86.4000, Aging=32, AvgTemperature=59.22, Utility_lat=0.0003, Utility_bw=0.3434, Utility_combined=0.1718
+Region 14: Congestion=4410.4000, Aging=138, AvgTemperature=280.04, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=22260.0000, Aging=105, AvgTemperature=1094.94, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=224.4000, Aging=41, AvgTemperature=78.51, Utility_lat=0.0002, Utility_bw=0.4322, Utility_combined=0.2162
+Region 17: Congestion=146.4000, Aging=40, AvgTemperature=75.36, Utility_lat=0.0002, Utility_bw=0.4062, Utility_combined=0.2032
+Region 18: Congestion=11858.0000, Aging=77, AvgTemperature=789.33, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=106.0000, Aging=33, AvgTemperature=61.26, Utility_lat=0.0002, Utility_bw=0.2723, Utility_combined=0.1362
+Region 20: Congestion=1219.6000, Aging=85, AvgTemperature=167.58, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 21: Congestion=26086.0000, Aging=115, AvgTemperature=1188.09, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=303.2000, Aging=52, AvgTemperature=100.69, Utility_lat=0.0001, Utility_bw=0.3316, Utility_combined=0.1658
+Region 23: Congestion=348.0000, Aging=56, AvgTemperature=107.79, Utility_lat=0.0017, Utility_bw=0.5054, Utility_combined=0.2536
+---
+Tick: 26558000
+Region 0: Congestion=136481.6000, Aging=359, AvgTemperature=990.17, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=30190.4000, Aging=159, AvgTemperature=378.46, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=46156.0000, Aging=48, AvgTemperature=556.22, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=1347.6000, Aging=35, AvgTemperature=72.75, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=1833.2000, Aging=35, AvgTemperature=73.72, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 5: Congestion=4416.0000, Aging=12, AvgTemperature=128.93, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=1118.0000, Aging=29, AvgTemperature=61.22, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=142.4000, Aging=10, AvgTemperature=20.30, Utility_lat=0.0000, Utility_bw=0.1966, Utility_combined=0.0983
+Region 8: Congestion=91208.0000, Aging=82, AvgTemperature=988.98, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=436.8000, Aging=18, AvgTemperature=36.90, Utility_lat=0.0000, Utility_bw=0.1271, Utility_combined=0.0635
+Region 10: Congestion=97.6000, Aging=10, AvgTemperature=20.21, Utility_lat=0.0003, Utility_bw=0.3404, Utility_combined=0.1703
+Region 11: Congestion=10098.0000, Aging=27, AvgTemperature=290.41, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=4820.0000, Aging=15, AvgTemperature=164.42, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 13: Congestion=83.2000, Aging=12, AvgTemperature=24.19, Utility_lat=0.0005, Utility_bw=0.4232, Utility_combined=0.2119
+Region 14: Congestion=2464.0000, Aging=30, AvgTemperature=64.98, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=11022.0000, Aging=24, AvgTemperature=257.66, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=54.4000, Aging=6, AvgTemperature=12.12, Utility_lat=0.0003, Utility_bw=0.6638, Utility_combined=0.3321
+Region 17: Congestion=94.4000, Aging=12, AvgTemperature=24.21, Utility_lat=0.0003, Utility_bw=0.5221, Utility_combined=0.2612
+Region 18: Congestion=5070.0000, Aging=15, AvgTemperature=160.26, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=11.2000, Aging=2, AvgTemperature=4.03, Utility_lat=0.0005, Utility_bw=0.4683, Utility_combined=0.2344
+Region 20: Congestion=496.0000, Aging=14, AvgTemperature=29.01, Utility_lat=0.0001, Utility_bw=0.1661, Utility_combined=0.0831
+Region 21: Congestion=18058.0000, Aging=35, AvgTemperature=376.40, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=0.0000, Aging=0, AvgTemperature=0.00, Utility_lat=0.0002, Utility_bw=0.5765, Utility_combined=0.2883
+Region 23: Congestion=216.0000, Aging=12, AvgTemperature=24.45, Utility_lat=0.0038, Utility_bw=0.7470, Utility_combined=0.3754
+---
+Tick: 9404500
+Region 0: Congestion=55091.6000, Aging=671, AvgTemperature=1448.24, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=17244.4000, Aging=383, AvgTemperature=797.00, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=24866.0000, Aging=111, AvgTemperature=1160.17, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=483.6000, Aging=53, AvgTemperature=102.05, Utility_lat=0.0001, Utility_bw=0.1480, Utility_combined=0.0741
+Region 4: Congestion=912.8000, Aging=63, AvgTemperature=122.92, Utility_lat=0.0004, Utility_bw=0.0403, Utility_combined=0.0203
+Region 5: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=376.0000, Aging=38, AvgTemperature=73.81, Utility_lat=0.0001, Utility_bw=0.1807, Utility_combined=0.0904
+Region 7: Congestion=131.2000, Aging=28, AvgTemperature=53.31, Utility_lat=0.0001, Utility_bw=0.3520, Utility_combined=0.1760
+Region 8: Congestion=26450.0000, Aging=115, AvgTemperature=1198.82, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=227.2000, Aging=40, AvgTemperature=75.52, Utility_lat=0.0001, Utility_bw=0.2676, Utility_combined=0.1339
+Region 10: Congestion=131.2000, Aging=32, AvgTemperature=59.31, Utility_lat=0.0006, Utility_bw=0.3932, Utility_combined=0.1969
+Region 11: Congestion=5000.0000, Aging=50, AvgTemperature=505.40, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=2048.0000, Aging=32, AvgTemperature=319.35, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0002
+Region 13: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0015, Utility_bw=0.5810, Utility_combined=0.2912
+Region 14: Congestion=532.8000, Aging=46, AvgTemperature=89.14, Utility_lat=0.0001, Utility_bw=0.1934, Utility_combined=0.0968
+Region 15: Congestion=5512.0000, Aging=52, AvgTemperature=531.23, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 16: Congestion=49.6000, Aging=18, AvgTemperature=32.13, Utility_lat=0.0007, Utility_bw=0.6401, Utility_combined=0.3204
+Region 17: Congestion=35.6000, Aging=19, AvgTemperature=33.10, Utility_lat=0.0006, Utility_bw=0.5739, Utility_combined=0.2872
+Region 18: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0011, Utility_bw=0.5500, Utility_combined=0.2756
+Region 20: Congestion=340.4000, Aging=33, AvgTemperature=63.73, Utility_lat=0.0004, Utility_bw=0.3218, Utility_combined=0.1611
+Region 21: Congestion=6050.0000, Aging=55, AvgTemperature=557.54, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0004, Utility_bw=0.5122, Utility_combined=0.2563
+Region 23: Congestion=165.2000, Aging=39, AvgTemperature=73.39, Utility_lat=0.0039, Utility_bw=0.7618, Utility_combined=0.3829
+---
+Tick: 31607000
+Region 0: Congestion=440278.4000, Aging=1344, AvgTemperature=3567.38, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=92407.2000, Aging=584, AvgTemperature=1352.55, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=176310.0000, Aging=208, AvgTemperature=2399.71, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=5396.4000, Aging=125, AvgTemperature=260.99, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=5486.8000, Aging=106, AvgTemperature=220.04, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 5: Congestion=21390.0000, Aging=69, AvgTemperature=733.33, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=6008.4000, Aging=125, AvgTemperature=262.22, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=812.0000, Aging=56, AvgTemperature=113.71, Utility_lat=0.0000, Utility_bw=0.0305, Utility_combined=0.0153
+Region 8: Congestion=301456.0000, Aging=292, AvgTemperature=3494.66, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=2148.8000, Aging=106, AvgTemperature=216.47, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 10: Congestion=451.2000, Aging=44, AvgTemperature=88.97, Utility_lat=0.0001, Utility_bw=0.0935, Utility_combined=0.0468
+Region 11: Congestion=27768.0000, Aging=78, AvgTemperature=836.16, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=20850.0000, Aging=75, AvgTemperature=792.30, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=350.4000, Aging=58, AvgTemperature=114.79, Utility_lat=0.0001, Utility_bw=0.1708, Utility_combined=0.0855
+Region 14: Congestion=10096.0000, Aging=168, AvgTemperature=355.46, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=38296.0000, Aging=96, AvgTemperature=1032.57, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=318.4000, Aging=34, AvgTemperature=68.69, Utility_lat=0.0001, Utility_bw=0.3315, Utility_combined=0.1658
+Region 17: Congestion=200.0000, Aging=32, AvgTemperature=64.45, Utility_lat=0.0001, Utility_bw=0.2615, Utility_combined=0.1308
+Region 18: Congestion=25066.0000, Aging=83, AvgTemperature=880.80, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=136.0000, Aging=34, AvgTemperature=66.33, Utility_lat=0.0001, Utility_bw=0.1871, Utility_combined=0.0936
+Region 20: Congestion=2347.2000, Aging=84, AvgTemperature=170.83, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 21: Congestion=52262.0000, Aging=117, AvgTemperature=1255.46, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=403.2000, Aging=36, AvgTemperature=72.86, Utility_lat=0.0001, Utility_bw=0.1951, Utility_combined=0.0976
+Region 23: Congestion=700.8000, Aging=50, AvgTemperature=101.48, Utility_lat=0.0010, Utility_bw=0.2090, Utility_combined=0.1050
+---
+Tick: 31161500
+Region 0: Congestion=495527.6000, Aging=2006, AvgTemperature=4997.94, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=138224.4000, Aging=1064, AvgTemperature=2396.73, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=216106.0000, Aging=330, AvgTemperature=3709.09, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=4946.0000, Aging=171, AvgTemperature=347.17, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=6349.6000, Aging=169, AvgTemperature=341.96, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 5: Congestion=25088.0000, Aging=112, AvgTemperature=1166.07, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=3111.2000, Aging=115, AvgTemperature=234.34, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=878.4000, Aging=78, AvgTemperature=154.88, Utility_lat=0.0000, Utility_bw=0.0211, Utility_combined=0.0106
+Region 8: Congestion=304104.0000, Aging=392, AvgTemperature=4495.75, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=2347.2000, Aging=142, AvgTemperature=284.92, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 10: Congestion=740.8000, Aging=82, AvgTemperature=160.61, Utility_lat=0.0001, Utility_bw=0.0406, Utility_combined=0.0204
+Region 11: Congestion=25088.0000, Aging=112, AvgTemperature=1166.07, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=22898.0000, Aging=107, AvgTemperature=1111.65, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=306.0000, Aging=59, AvgTemperature=113.71, Utility_lat=0.0001, Utility_bw=0.1706, Utility_combined=0.0853
+Region 14: Congestion=10123.2000, Aging=210, AvgTemperature=435.58, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=45000.0000, Aging=150, AvgTemperature=1586.20, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=373.2000, Aging=53, AvgTemperature=102.83, Utility_lat=0.0001, Utility_bw=0.2285, Utility_combined=0.1143
+Region 17: Congestion=258.4000, Aging=54, AvgTemperature=103.60, Utility_lat=0.0001, Utility_bw=0.1881, Utility_combined=0.0941
+Region 18: Congestion=27378.0000, Aging=117, AvgTemperature=1220.69, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=138.4000, Aging=38, AvgTemperature=71.34, Utility_lat=0.0001, Utility_bw=0.1993, Utility_combined=0.0997
+Region 20: Congestion=2264.8000, Aging=110, AvgTemperature=219.71, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 21: Congestion=59688.0000, Aging=174, AvgTemperature=1835.77, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=542.4000, Aging=70, AvgTemperature=137.20, Utility_lat=0.0000, Utility_bw=0.1160, Utility_combined=0.0580
+Region 23: Congestion=866.0000, Aging=89, AvgTemperature=174.87, Utility_lat=0.0008, Utility_bw=0.0803, Utility_combined=0.0406
+---
+Tick: 9450500
+Region 0: Congestion=55652.8000, Aging=682, AvgTemperature=1471.38, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=15176.0000, Aging=364, AvgTemperature=753.92, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=32770.0000, Aging=128, AvgTemperature=1341.56, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=313.6000, Aging=44, AvgTemperature=83.70, Utility_lat=0.0001, Utility_bw=0.1968, Utility_combined=0.0984
+Region 4: Congestion=912.8000, Aging=63, AvgTemperature=122.92, Utility_lat=0.0004, Utility_bw=0.0452, Utility_combined=0.0228
+Region 5: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=1275.2000, Aging=66, AvgTemperature=131.66, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=131.2000, Aging=28, AvgTemperature=53.31, Utility_lat=0.0001, Utility_bw=0.2162, Utility_combined=0.1082
+Region 8: Congestion=21424.0000, Aging=103, AvgTemperature=1073.26, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=227.2000, Aging=40, AvgTemperature=75.52, Utility_lat=0.0001, Utility_bw=0.3005, Utility_combined=0.1503
+Region 10: Congestion=131.2000, Aging=32, AvgTemperature=59.31, Utility_lat=0.0010, Utility_bw=0.3932, Utility_combined=0.1971
+Region 11: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=2048.0000, Aging=32, AvgTemperature=319.35, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0002
+Region 13: Congestion=4.4000, Aging=7, AvgTemperature=9.02, Utility_lat=0.0015, Utility_bw=0.5804, Utility_combined=0.2909
+Region 14: Congestion=533.2000, Aging=47, AvgTemperature=90.14, Utility_lat=0.0001, Utility_bw=0.2032, Utility_combined=0.1017
+Region 15: Congestion=6050.0000, Aging=55, AvgTemperature=557.54, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 16: Congestion=49.6000, Aging=18, AvgTemperature=32.13, Utility_lat=0.0006, Utility_bw=0.6404, Utility_combined=0.3205
+Region 17: Congestion=34.4000, Aging=18, AvgTemperature=31.10, Utility_lat=0.0011, Utility_bw=0.5788, Utility_combined=0.2900
+Region 18: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0012, Utility_bw=0.5784, Utility_combined=0.2898
+Region 20: Congestion=254.0000, Aging=29, AvgTemperature=55.55, Utility_lat=0.0004, Utility_bw=0.3638, Utility_combined=0.1821
+Region 21: Congestion=6384.0000, Aging=56, AvgTemperature=572.99, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0004, Utility_bw=0.5160, Utility_combined=0.2582
+Region 23: Congestion=152.0000, Aging=38, AvgTemperature=71.36, Utility_lat=0.0042, Utility_bw=0.7744, Utility_combined=0.3893
+---
+Tick: 14212500
+Region 0: Congestion=68531.2000, Aging=327, AvgTemperature=791.58, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=17318.4000, Aging=167, AvgTemperature=367.70, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=26780.0000, Aging=45, AvgTemperature=498.23, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=651.2000, Aging=22, AvgTemperature=45.34, Utility_lat=0.0001, Utility_bw=0.0837, Utility_combined=0.0419
+Region 4: Congestion=1038.4000, Aging=26, AvgTemperature=50.12, Utility_lat=0.0004, Utility_bw=0.0000, Utility_combined=0.0002
+Region 5: Congestion=3382.0000, Aging=16, AvgTemperature=171.66, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=882.4000, Aging=18, AvgTemperature=37.79, Utility_lat=0.0000, Utility_bw=0.0355, Utility_combined=0.0178
+Region 7: Congestion=93.2000, Aging=11, AvgTemperature=22.20, Utility_lat=0.0001, Utility_bw=0.2420, Utility_combined=0.1211
+Region 8: Congestion=25800.0000, Aging=50, AvgTemperature=552.00, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=280.0000, Aging=14, AvgTemperature=28.58, Utility_lat=0.0001, Utility_bw=0.2309, Utility_combined=0.1155
+Region 10: Congestion=66.0000, Aging=9, AvgTemperature=18.15, Utility_lat=0.0010, Utility_bw=0.3721, Utility_combined=0.1866
+Region 11: Congestion=2296.0000, Aging=14, AvgTemperature=144.70, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=3570.0000, Aging=21, AvgTemperature=217.31, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 13: Congestion=50.0000, Aging=17, AvgTemperature=34.13, Utility_lat=0.0007, Utility_bw=0.4454, Utility_combined=0.2231
+Region 14: Congestion=1490.8000, Aging=47, AvgTemperature=97.06, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=8400.0000, Aging=30, AvgTemperature=317.04, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=126.4000, Aging=18, AvgTemperature=36.28, Utility_lat=0.0004, Utility_bw=0.5995, Utility_combined=0.3000
+Region 17: Congestion=63.6000, Aging=15, AvgTemperature=30.15, Utility_lat=0.0011, Utility_bw=0.5298, Utility_combined=0.2654
+Region 18: Congestion=4416.0000, Aging=24, AvgTemperature=249.02, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=31.6000, Aging=15, AvgTemperature=28.09, Utility_lat=0.0006, Utility_bw=0.4908, Utility_combined=0.2457
+Region 20: Congestion=429.6000, Aging=30, AvgTemperature=58.91, Utility_lat=0.0003, Utility_bw=0.1841, Utility_combined=0.0922
+Region 21: Congestion=9104.0000, Aging=32, AvgTemperature=333.69, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=125.6000, Aging=14, AvgTemperature=28.27, Utility_lat=0.0003, Utility_bw=0.4947, Utility_combined=0.2475
+Region 23: Congestion=176.4000, Aging=17, AvgTemperature=34.38, Utility_lat=0.0037, Utility_bw=0.7457, Utility_combined=0.3747
+---
+Tick: 21275500
+Region 0: Congestion=93599.6000, Aging=326, AvgTemperature=839.15, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=16284.0000, Aging=124, AvgTemperature=280.71, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=47530.0000, Aging=60, AvgTemperature=681.22, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=1099.2000, Aging=34, AvgTemperature=70.25, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=1156.8000, Aging=20, AvgTemperature=42.35, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 5: Congestion=8408.0000, Aging=29, AvgTemperature=302.28, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=1844.8000, Aging=34, AvgTemperature=71.74, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=192.0000, Aging=16, AvgTemperature=32.41, Utility_lat=0.0000, Utility_bw=0.1904, Utility_combined=0.0952
+Region 8: Congestion=68396.0000, Aging=87, AvgTemperature=1000.95, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=476.8000, Aging=32, AvgTemperature=65.00, Utility_lat=0.0000, Utility_bw=0.1170, Utility_combined=0.0585
+Region 10: Congestion=105.6000, Aging=12, AvgTemperature=24.23, Utility_lat=0.0005, Utility_bw=0.3306, Utility_combined=0.1655
+Region 11: Congestion=5474.0000, Aging=23, AvgTemperature=241.13, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=4182.0000, Aging=17, AvgTemperature=178.50, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 13: Congestion=57.6000, Aging=12, AvgTemperature=24.13, Utility_lat=0.0006, Utility_bw=0.4090, Utility_combined=0.2048
+Region 14: Congestion=2389.2000, Aging=45, AvgTemperature=94.85, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=12462.0000, Aging=31, AvgTemperature=335.17, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=44.8000, Aging=4, AvgTemperature=8.10, Utility_lat=0.0003, Utility_bw=0.6748, Utility_combined=0.3375
+Region 17: Congestion=30.4000, Aging=4, AvgTemperature=8.07, Utility_lat=0.0005, Utility_bw=0.6319, Utility_combined=0.3162
+Region 18: Congestion=5130.0000, Aging=19, AvgTemperature=200.41, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=72.0000, Aging=14, AvgTemperature=28.17, Utility_lat=0.0005, Utility_bw=0.4845, Utility_combined=0.2425
+Region 20: Congestion=376.0000, Aging=22, AvgTemperature=44.79, Utility_lat=0.0002, Utility_bw=0.1930, Utility_combined=0.0966
+Region 21: Congestion=13430.0000, Aging=33, AvgTemperature=347.12, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=38.4000, Aging=4, AvgTemperature=8.08, Utility_lat=0.0002, Utility_bw=0.6267, Utility_combined=0.3135
+Region 23: Congestion=0.0000, Aging=0, AvgTemperature=0.00, Utility_lat=0.0282, Utility_bw=0.9656, Utility_combined=0.4969
+---
+Tick: 4430000
+Region 0: Congestion=12060.0000, Aging=337, AvgTemperature=694.54, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=2860.0000, Aging=168, AvgTemperature=336.99, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 2: Congestion=5000.0000, Aging=50, AvgTemperature=505.40, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 3: Congestion=62.4000, Aging=18, AvgTemperature=32.15, Utility_lat=0.0005, Utility_bw=0.4279, Utility_combined=0.2142
+Region 4: Congestion=540.8000, Aging=48, AvgTemperature=93.16, Utility_lat=0.0014, Utility_bw=0.3879, Utility_combined=0.1947
+Region 5: Congestion=242.0000, Aging=11, AvgTemperature=105.57, Utility_lat=0.0016, Utility_bw=0.4613, Utility_combined=0.2314
+Region 6: Congestion=81.6000, Aging=18, AvgTemperature=33.19, Utility_lat=0.0002, Utility_bw=0.2180, Utility_combined=0.1091
+Region 7: Congestion=1136.4000, Aging=61, AvgTemperature=121.37, Utility_lat=0.0005, Utility_bw=0.0000, Utility_combined=0.0002
+Region 8: Congestion=968.0000, Aging=22, AvgTemperature=217.11, Utility_lat=0.0004, Utility_bw=0.0140, Utility_combined=0.0072
+Region 9: Congestion=90.0000, Aging=15, AvgTemperature=29.20, Utility_lat=0.0018, Utility_bw=0.4914, Utility_combined=0.2466
+Region 10: Congestion=161.6000, Aging=22, AvgTemperature=42.36, Utility_lat=0.0025, Utility_bw=0.6436, Utility_combined=0.3231
+Region 11: Congestion=242.0000, Aging=11, AvgTemperature=105.57, Utility_lat=0.0024, Utility_bw=0.6246, Utility_combined=0.3135
+Region 12: Congestion=288.0000, Aging=12, AvgTemperature=115.67, Utility_lat=0.0025, Utility_bw=0.6348, Utility_combined=0.3187
+Region 13: Congestion=81.6000, Aging=18, AvgTemperature=33.19, Utility_lat=0.0019, Utility_bw=0.5292, Utility_combined=0.2655
+Region 14: Congestion=157.2000, Aging=27, AvgTemperature=51.36, Utility_lat=0.0017, Utility_bw=0.4844, Utility_combined=0.2431
+Region 15: Congestion=648.0000, Aging=18, AvgTemperature=176.44, Utility_lat=0.0014, Utility_bw=0.3253, Utility_combined=0.1633
+Region 16: Congestion=56.4000, Aging=19, AvgTemperature=35.14, Utility_lat=0.0031, Utility_bw=0.6923, Utility_combined=0.3477
+Region 17: Congestion=124.4000, Aging=25, AvgTemperature=46.29, Utility_lat=0.0038, Utility_bw=0.7544, Utility_combined=0.3791
+Region 18: Congestion=162.0000, Aging=9, AvgTemperature=85.40, Utility_lat=0.0023, Utility_bw=0.6126, Utility_combined=0.3074
+Region 19: Congestion=250.0000, Aging=25, AvgTemperature=49.54, Utility_lat=0.0030, Utility_bw=0.6883, Utility_combined=0.3457
+Region 20: Congestion=3.2000, Aging=4, AvgTemperature=6.01, Utility_lat=0.0071, Utility_bw=0.8615, Utility_combined=0.4343
+Region 21: Congestion=0.0000, Aging=0, AvgTemperature=0.00, Utility_lat=0.0038, Utility_bw=0.7392, Utility_combined=0.3715
+Region 22: Congestion=131.2000, Aging=36, AvgTemperature=68.32, Utility_lat=0.0053, Utility_bw=0.8186, Utility_combined=0.4120
+Region 23: Congestion=116.8000, Aging=26, AvgTemperature=49.28, Utility_lat=0.0041, Utility_bw=0.7703, Utility_combined=0.3872
+---
+Tick: 26869000
+Region 0: Congestion=299506.8000, Aging=1335, AvgTemperature=3264.67, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=58653.6000, Aging=601, AvgTemperature=1317.93, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=109192.0000, Aging=190, AvgTemperature=2103.19, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=1064.8000, Aging=74, AvgTemperature=149.25, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=11479.2000, Aging=157, AvgTemperature=334.21, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 5: Congestion=41352.0000, Aging=134, AvgTemperature=1413.78, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=2750.4000, Aging=90, AvgTemperature=185.64, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=24183.6000, Aging=229, AvgTemperature=506.73, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 8: Congestion=23384.0000, Aging=89, AvgTemperature=927.34, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=5004.4000, Aging=149, AvgTemperature=304.25, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 10: Congestion=4499.2000, Aging=124, AvgTemperature=254.20, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 11: Congestion=10710.0000, Aging=63, AvgTemperature=651.92, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=26624.0000, Aging=104, AvgTemperature=1094.08, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=1273.6000, Aging=68, AvgTemperature=136.66, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 14: Congestion=3987.2000, Aging=122, AvgTemperature=250.17, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=18954.0000, Aging=81, AvgTemperature=848.56, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=443.2000, Aging=54, AvgTemperature=106.97, Utility_lat=0.0001, Utility_bw=0.0788, Utility_combined=0.0395
+Region 17: Congestion=1790.4000, Aging=84, AvgTemperature=170.72, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 18: Congestion=720.0000, Aging=12, AvgTemperature=121.54, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=5716.4000, Aging=133, AvgTemperature=269.65, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 20: Congestion=270.4000, Aging=46, AvgTemperature=90.61, Utility_lat=0.0003, Utility_bw=0.2432, Utility_combined=0.1217
+Region 21: Congestion=0.0000, Aging=0, AvgTemperature=0.00, Utility_lat=0.0002, Utility_bw=0.4319, Utility_combined=0.2160
+Region 22: Congestion=434.0000, Aging=39, AvgTemperature=78.93, Utility_lat=0.0016, Utility_bw=0.4510, Utility_combined=0.2263
+Region 23: Congestion=166.4000, Aging=24, AvgTemperature=47.37, Utility_lat=0.0008, Utility_bw=0.2359, Utility_combined=0.1183
+---
+Tick: 31593500
+Region 0: Congestion=497811.2000, Aging=2038, AvgTemperature=5067.46, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=101802.8000, Aging=936, AvgTemperature=2069.83, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=219268.0000, Aging=333, AvgTemperature=3736.18, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=5397.6000, Aging=184, AvgTemperature=374.09, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=6351.2000, Aging=169, AvgTemperature=341.97, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 5: Congestion=25088.0000, Aging=112, AvgTemperature=1166.07, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=9288.0000, Aging=186, AvgTemperature=387.87, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=518.4000, Aging=60, AvgTemperature=118.13, Utility_lat=0.0000, Utility_bw=0.0836, Utility_combined=0.0418
+Region 8: Congestion=326312.0000, Aging=406, AvgTemperature=4680.28, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=2448.0000, Aging=152, AvgTemperature=304.14, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 10: Congestion=472.4000, Aging=71, AvgTemperature=138.06, Utility_lat=0.0001, Utility_bw=0.0819, Utility_combined=0.0410
+Region 11: Congestion=25088.0000, Aging=112, AvgTemperature=1166.07, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=20402.0000, Aging=101, AvgTemperature=1046.61, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=306.0000, Aging=59, AvgTemperature=113.71, Utility_lat=0.0001, Utility_bw=0.2331, Utility_combined=0.1166
+Region 14: Congestion=5398.4000, Aging=164, AvgTemperature=334.06, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=42050.0000, Aging=145, AvgTemperature=1530.26, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=379.2000, Aging=54, AvgTemperature=104.84, Utility_lat=0.0001, Utility_bw=0.2646, Utility_combined=0.1323
+Region 17: Congestion=216.4000, Aging=51, AvgTemperature=97.51, Utility_lat=0.0001, Utility_bw=0.2420, Utility_combined=0.1210
+Region 18: Congestion=27378.0000, Aging=117, AvgTemperature=1220.69, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=138.0000, Aging=37, AvgTemperature=70.34, Utility_lat=0.0001, Utility_bw=0.1994, Utility_combined=0.0998
+Region 20: Congestion=2579.6000, Aging=119, AvgTemperature=238.35, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 21: Congestion=113994.0000, Aging=240, AvgTemperature=2604.90, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=606.4000, Aging=74, AvgTemperature=145.33, Utility_lat=0.0000, Utility_bw=0.1215, Utility_combined=0.0608
+Region 23: Congestion=694.4000, Aging=84, AvgTemperature=164.52, Utility_lat=0.0009, Utility_bw=0.1799, Utility_combined=0.0904
+---
+Tick: 9331500
+Region 0: Congestion=55322.0000, Aging=672, AvgTemperature=1450.31, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=20441.6000, Aging=411, AvgTemperature=859.39, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=31754.0000, Aging=126, AvgTemperature=1319.51, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=318.4000, Aging=46, AvgTemperature=87.71, Utility_lat=0.0001, Utility_bw=0.1779, Utility_combined=0.0890
+Region 4: Congestion=989.6000, Aging=65, AvgTemperature=127.08, Utility_lat=0.0004, Utility_bw=0.0054, Utility_combined=0.0029
+Region 5: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=371.6000, Aging=37, AvgTemperature=71.80, Utility_lat=0.0001, Utility_bw=0.1844, Utility_combined=0.0922
+Region 7: Congestion=119.6000, Aging=27, AvgTemperature=51.28, Utility_lat=0.0001, Utility_bw=0.3574, Utility_combined=0.1788
+Region 8: Congestion=20402.0000, Aging=101, AvgTemperature=1046.61, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=227.2000, Aging=40, AvgTemperature=75.52, Utility_lat=0.0001, Utility_bw=0.3019, Utility_combined=0.1510
+Region 10: Congestion=118.8000, Aging=31, AvgTemperature=57.29, Utility_lat=0.0010, Utility_bw=0.3819, Utility_combined=0.1914
+Region 11: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=2048.0000, Aging=32, AvgTemperature=319.35, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0002
+Region 13: Congestion=4.4000, Aging=7, AvgTemperature=9.02, Utility_lat=0.0015, Utility_bw=0.5833, Utility_combined=0.2924
+Region 14: Congestion=533.2000, Aging=47, AvgTemperature=90.14, Utility_lat=0.0001, Utility_bw=0.2032, Utility_combined=0.1017
+Region 15: Congestion=5202.0000, Aging=51, AvgTemperature=515.81, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 16: Congestion=49.6000, Aging=18, AvgTemperature=32.13, Utility_lat=0.0007, Utility_bw=0.6433, Utility_combined=0.3220
+Region 17: Congestion=34.4000, Aging=18, AvgTemperature=31.10, Utility_lat=0.0011, Utility_bw=0.5788, Utility_combined=0.2900
+Region 18: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0001
+Region 19: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0012, Utility_bw=0.5784, Utility_combined=0.2898
+Region 20: Congestion=254.0000, Aging=29, AvgTemperature=55.55, Utility_lat=0.0004, Utility_bw=0.3638, Utility_combined=0.1821
+Region 21: Congestion=5832.0000, Aging=54, AvgTemperature=547.10, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0005, Utility_bw=0.5160, Utility_combined=0.2582
+Region 23: Congestion=152.0000, Aging=38, AvgTemperature=71.36, Utility_lat=0.0042, Utility_bw=0.7744, Utility_combined=0.3893
+---
+Tick: 9524500
+Region 0: Congestion=55976.8000, Aging=679, AvgTemperature=1467.67, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=12852.8000, Aging=340, AvgTemperature=701.24, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=21634.0000, Aging=104, AvgTemperature=1079.09, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=483.6000, Aging=53, AvgTemperature=102.05, Utility_lat=0.0001, Utility_bw=0.1415, Utility_combined=0.0708
+Region 4: Congestion=950.8000, Aging=64, AvgTemperature=125.00, Utility_lat=0.0004, Utility_bw=0.0229, Utility_combined=0.0117
+Region 5: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 6: Congestion=790.4000, Aging=52, AvgTemperature=102.66, Utility_lat=0.0000, Utility_bw=0.0612, Utility_combined=0.0306
+Region 7: Congestion=124.0000, Aging=28, AvgTemperature=53.29, Utility_lat=0.0001, Utility_bw=0.2639, Utility_combined=0.1320
+Region 8: Congestion=32768.0000, Aging=128, AvgTemperature=1341.56, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=227.2000, Aging=40, AvgTemperature=75.52, Utility_lat=0.0001, Utility_bw=0.2700, Utility_combined=0.1351
+Region 10: Congestion=118.8000, Aging=31, AvgTemperature=57.29, Utility_lat=0.0007, Utility_bw=0.3905, Utility_combined=0.1956
+Region 11: Congestion=3698.0000, Aging=43, AvgTemperature=432.74, Utility_lat=0.0002, Utility_bw=0.0000, Utility_combined=0.0001
+Region 12: Congestion=1800.0000, Aging=30, AvgTemperature=298.84, Utility_lat=0.0004, Utility_bw=0.0000, Utility_combined=0.0002
+Region 13: Congestion=4.4000, Aging=7, AvgTemperature=9.02, Utility_lat=0.0014, Utility_bw=0.5096, Utility_combined=0.2555
+Region 14: Congestion=824.8000, Aging=56, AvgTemperature=108.74, Utility_lat=0.0001, Utility_bw=0.0745, Utility_combined=0.0373
+Region 15: Congestion=5832.0000, Aging=54, AvgTemperature=547.10, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 16: Congestion=49.6000, Aging=18, AvgTemperature=32.13, Utility_lat=0.0006, Utility_bw=0.6426, Utility_combined=0.3216
+Region 17: Congestion=37.6000, Aging=20, AvgTemperature=35.11, Utility_lat=0.0007, Utility_bw=0.5769, Utility_combined=0.2888
+Region 18: Congestion=2312.0000, Aging=34, AvgTemperature=339.90, Utility_lat=0.0003, Utility_bw=0.0000, Utility_combined=0.0002
+Region 19: Congestion=3.6000, Aging=5, AvgTemperature=7.02, Utility_lat=0.0011, Utility_bw=0.5646, Utility_combined=0.2829
+Region 20: Congestion=295.6000, Aging=31, AvgTemperature=59.64, Utility_lat=0.0003, Utility_bw=0.2751, Utility_combined=0.1377
+Region 21: Congestion=9248.0000, Aging=68, AvgTemperature=694.04, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=139.2000, Aging=34, AvgTemperature=64.33, Utility_lat=0.0003, Utility_bw=0.5160, Utility_combined=0.2582
+Region 23: Congestion=152.0000, Aging=38, AvgTemperature=71.36, Utility_lat=0.0041, Utility_bw=0.7730, Utility_combined=0.3886
+---
+Tick: 21407000
+Region 0: Congestion=165236.0000, Aging=658, AvgTemperature=1646.95, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 1: Congestion=31720.8000, Aging=292, AvgTemperature=645.76, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 2: Congestion=64422.0000, Aging=105, AvgTemperature=1159.67, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 3: Congestion=2124.8000, Aging=58, AvgTemperature=120.34, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 4: Congestion=2228.8000, Aging=46, AvgTemperature=92.53, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0001
+Region 5: Congestion=11094.0000, Aging=43, AvgTemperature=452.53, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 6: Congestion=2322.0000, Aging=53, AvgTemperature=110.73, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 7: Congestion=305.6000, Aging=28, AvgTemperature=56.66, Utility_lat=0.0000, Utility_bw=0.1549, Utility_combined=0.0775
+Region 8: Congestion=104144.0000, Aging=134, AvgTemperature=1542.74, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 9: Congestion=688.0000, Aging=44, AvgTemperature=89.45, Utility_lat=0.0000, Utility_bw=0.0636, Utility_combined=0.0318
+Region 10: Congestion=184.0000, Aging=22, AvgTemperature=44.40, Utility_lat=0.0003, Utility_bw=0.2327, Utility_combined=0.1165
+Region 11: Congestion=9102.0000, Aging=37, AvgTemperature=388.50, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 12: Congestion=7448.0000, Aging=38, AvgTemperature=395.20, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 13: Congestion=107.6000, Aging=29, AvgTemperature=58.26, Utility_lat=0.0003, Utility_bw=0.3549, Utility_combined=0.1776
+Region 14: Congestion=4543.2000, Aging=94, AvgTemperature=197.24, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 15: Congestion=19706.0000, Aging=59, AvgTemperature=629.88, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 16: Congestion=171.2000, Aging=22, AvgTemperature=44.38, Utility_lat=0.0002, Utility_bw=0.5277, Utility_combined=0.2639
+Region 17: Congestion=105.2000, Aging=19, AvgTemperature=38.24, Utility_lat=0.0003, Utility_bw=0.4929, Utility_combined=0.2466
+Region 18: Congestion=9546.0000, Aging=43, AvgTemperature=449.44, Utility_lat=0.0001, Utility_bw=0.0000, Utility_combined=0.0000
+Region 19: Congestion=103.6000, Aging=29, AvgTemperature=56.25, Utility_lat=0.0003, Utility_bw=0.3137, Utility_combined=0.1570
+Region 20: Congestion=842.4000, Aging=52, AvgTemperature=103.77, Utility_lat=0.0001, Utility_bw=0.0471, Utility_combined=0.0236
+Region 21: Congestion=23638.0000, Aging=61, AvgTemperature=647.76, Utility_lat=0.0000, Utility_bw=0.0000, Utility_combined=0.0000
+Region 22: Congestion=164.0000, Aging=18, AvgTemperature=36.36, Utility_lat=0.0001, Utility_bw=0.4605, Utility_combined=0.2303
+Region 23: Congestion=176.4000, Aging=17, AvgTemperature=34.38, Utility_lat=0.0032, Utility_bw=0.7127, Utility_combined=0.3580
+---
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 21128500
+Tick: 26543000
+Tick: 14191500
+Tick: 37497000
+Tick: 21210000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 9407500
+Tick: 21133500
+Tick: 26545000
+Tick: 26498500
+Tick: 26498500
+Tick: 4693500
+Tick: 9674000
+Tick: 14499500
+Tick: 21611500
+Tick: 27093000
+Tick: 31853000
+Tick: 37759000
+Tick: 26498500
+Tick: 4316000
+Tick: 9364500
+Tick: 13958000
+Tick: 20620000
+Tick: 26029500
+Tick: 30969500
+Tick: 37250000
+Tick: 26498500
+Tick: 26498500

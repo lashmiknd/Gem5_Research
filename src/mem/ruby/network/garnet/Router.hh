@@ -35,6 +35,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <cstdint>
 
 #include "mem/ruby/common/Consumer.hh"
 #include "mem/ruby/common/NetDest.hh"
@@ -49,7 +50,12 @@
 
 //#define PROACTIVE_GWO_ENABLE
 // Uncomment to enable Tiney AI model regional smoothing
-#define PROACTIVE_GWO
+//#define PROACTIVE_GWO
+
+#ifndef monitoring_enabled
+#define monitoring_enabled 1
+#endif
+
 // Uncomment to enable Exponential Moving Average (EMA) regional smoothing
 // for proactive GWO advisory. This is independent of PROACTIVE_GWO and can
 // be toggled at compile-time via -DPROACTIVE_GWO_EMA or by uncommenting
@@ -137,6 +143,13 @@ class Router : public BasicRouter, public Consumer
     void collateStats();
     void resetStats();
 
+    uint8_t get_monitored_O_r() const { return m_O_r; }
+    uint8_t get_monitored_U_r() const { return m_U_r; }
+    uint8_t get_monitored_S_r() const { return m_S_r; }
+    uint8_t get_monitored_W_r() const { return m_W_r; }
+    double get_monitored_A_r() const { return m_A_r; }
+    double sampleOutportUtilization(int outport);
+
     // For Fault Model:
     bool get_fault_vector(int temperature, float fault_vector[]) {
         return m_network_ptr->fault_model->fault_vector(m_id, temperature,
@@ -186,6 +199,23 @@ Cycles m_last_temp_cycle = Cycles(0);
 double m_router_age_j = 0.0;      // lifetime energy in Joules
 uint64_t m_prev_buf_reads = 0, m_prev_buf_writes = 0;
 uint64_t m_prev_in_arb = 0, m_prev_out_arb = 0, m_prev_xbar = 0;
+
+  // Router-local monitored state for CAH-GWO
+  // O_r: normalized buffer occupancy
+  // U_r: sustained output utilization
+  // S_r: credit starvation intensity
+  // W_r: head-of-line delay intensity
+  uint8_t m_O_r = 0;
+  uint8_t m_U_r = 0;
+  uint8_t m_S_r = 0;
+  uint8_t m_W_r = 0;
+
+  // Thermal/aging monitoring state
+  double m_T_r_window_avg = 25.0;
+  double m_A_r = 0.0;
+  uint64_t m_temp_window_start = 0;
+  double m_temp_window_sum = 0.0;
+  uint64_t m_temp_window_samples = 0;
 };
 
 } // namespace garnet

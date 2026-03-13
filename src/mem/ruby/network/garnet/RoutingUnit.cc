@@ -63,6 +63,10 @@ static std::map<int, int> packet_qos_map;
 #include <tuple>
 #include <limits>
 #include <algorithm>
+#include <queue>
+#include <set>
+#include <cstdint>
+#include <random>
 
 // Simple region stats structure
 struct RegionStats {
@@ -228,6 +232,399 @@ getNextHopRouterFromTopology(int router_id, int outport)
     return -1;
 }
 
+// Shortest router distance (in hops) over parsed topology edges.
+// Returns -1 if distance cannot be resolved from current topology data.
+static int
+getShortestRouterDistance(int src_router, int dst_router)
+{
+    if (src_router == dst_router)
+        return 0;
+
+    static std::map<int, std::vector<int>> adjacency;
+    static bool built = false;
+    static std::map<std::pair<int, int>, int> dist_cache;
+
+    auto cache_key = std::make_pair(src_router, dst_router);
+    if (dist_cache.count(cache_key))
+        return dist_cache[cache_key];
+
+    if (!built) {
+        auto topo = parseRouterTopology("m5out/router_topology.txt");
+        for (const auto &rv : topo) {
+            int router = rv.first;
+            for (const auto &ov : rv.second) {
+                int next_router = ov.second;
+                adjacency[router].push_back(next_router);
+            }
+        }
+        built = true;
+    }
+
+    if (adjacency.empty()) {
+        dist_cache[cache_key] = -1;
+        return -1;
+    }
+
+    std::queue<std::pair<int, int>> q;
+    std::set<int> visited;
+    q.push({src_router, 0});
+    visited.insert(src_router);
+
+    while (!q.empty()) {
+        auto cur = q.front();
+        q.pop();
+        int router = cur.first;
+        int dist = cur.second;
+
+        if (!adjacency.count(router))
+            continue;
+
+        for (int nbr : adjacency[router]) {
+            if (visited.count(nbr))
+                continue;
+            if (nbr == dst_router) {
+                dist_cache[cache_key] = dist + 1;
+                return dist + 1;
+            }
+            visited.insert(nbr);
+            q.push({nbr, dist + 1});
+        }
+    }
+
+    dist_cache[cache_key] = -1;
+    return -1;
+}
+
+// Parse latest DIR rows from region_aggregate_stats.txt and return
+// Deff(current_region -> neighbor_region) map for the latest tick.
+static std::map<std::pair<int, int>, double>
+parseLatestDirectionalCosts(const std::string &path)
+{
+    std::map<std::pair<int, int>, double> dir_costs;
+    std::ifstream file(path);
+    if (!file.is_open())
+        return dir_costs;
+
+    std::string line;
+    uint64_t latest_tick = 0;
+    bool latest_tick_set = false;
+
+    while (std::getline(file, line)) {
+        if (line.empty() || line.rfind("Tick", 0) == 0)
+            continue;
+
+        std::istringstream iss(line);
+        uint64_t tick = 0;
+        std::string rec_type;
+        int region_id = -1;
+        int neighbor_id = -1;
+        double c_r = 0.0, b_r = 0.0, a_r = 0.0, l_r = 0.0, d1 = 0.0, deff = 0.0;
+        if (!(iss >> tick >> rec_type >> region_id >> neighbor_id
+                  >> c_r >> b_r >> a_r >> l_r >> d1 >> deff)) {
+            continue;
+        }
+        if (rec_type != "DIR")
+            continue;
+
+        if (!latest_tick_set || tick > latest_tick) {
+            latest_tick = tick;
+            latest_tick_set = true;
+            dir_costs.clear();
+        }
+        if (tick == latest_tick && region_id >= 0 && neighbor_id >= 0) {
+            dir_costs[{region_id, neighbor_id}] = deff;
+        }
+    }
+
+    file.close();
+    return dir_costs;
+}
+
+// Returns U_p(c) in [0,1] as the recent successful traversal rate for this
+// router outport, approximated from link-utilization counter deltas.
+static double
+sampleOutportUtilization(gem5::ruby::garnet::Router *router, int outport)
+{
+    if (!router) {
+        return 0.0;
+    }
+
+    return router->sampleOutportUtilization(outport);
+}
+
+struct ObjectiveLeaders {
+    int alpha_link = -1;
+    int beta_link = -1;
+    int delta_link = -1;
+};
+
+static ObjectiveLeaders
+extractObjectiveLeaders(const std::vector<gem5::ruby::garnet::CandidateScore> &scores)
+{
+    ObjectiveLeaders leaders;
+    double best_alpha = -std::numeric_limits<double>::infinity();
+    double best_beta = -std::numeric_limits<double>::infinity();
+    double best_delta = -std::numeric_limits<double>::infinity();
+
+    for (const auto &cs : scores) {
+        if (cs.alpha_norm > best_alpha) {
+            best_alpha = cs.alpha_norm;
+            leaders.alpha_link = cs.link;
+        }
+        if (cs.beta_norm > best_beta) {
+            best_beta = cs.beta_norm;
+            leaders.beta_link = cs.link;
+        }
+        if (cs.delta_norm > best_delta) {
+            best_delta = cs.delta_norm;
+            leaders.delta_link = cs.link;
+        }
+    }
+    return leaders;
+}
+
+struct QoSIntentWeights {
+        double w_alpha = 1.0 / 3.0;
+        double w_beta = 1.0 / 3.0;
+        double w_delta = 1.0 / 3.0;
+};
+
+struct RegionLearnedWeights {
+    double w_alpha = 1.0;
+    double w_beta = 1.0;
+    double w_delta = 1.0;
+};
+
+static std::map<int, RegionLearnedWeights> g_region_learned_weights;
+
+static QoSIntentWeights
+getQoSIntentWeights(int qos_type)
+{
+        // QoS intent layer:
+        // 0: latency-sensitive    -> (0.7, 0.2, 0.1)
+        // 1: bandwidth-sensitive  -> (0.2, 0.6, 0.2)
+        // 2: safety-sensitive     -> (0.2, 0.2, 0.6)
+        switch (qos_type) {
+            case 0:
+                return {0.7, 0.2, 0.1};
+            case 1:
+                return {0.2, 0.6, 0.2};
+            case 2:
+                return {0.2, 0.2, 0.6};
+            default:
+                return {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0};
+        }
+}
+
+    static RegionLearnedWeights
+    getRegionLearnedWeights(int region_id)
+    {
+        if (region_id < 0) {
+            return RegionLearnedWeights{};
+        }
+
+        auto it = g_region_learned_weights.find(region_id);
+        if (it == g_region_learned_weights.end()) {
+            it = g_region_learned_weights.emplace(region_id, RegionLearnedWeights{}).first;
+        }
+        return it->second;
+    }
+
+    static RegionLearnedWeights &
+    getOrCreateRegionLearnedWeights(int region_id)
+    {
+        return g_region_learned_weights[region_id];
+    }
+
+    static void
+    renormalizeRegionLearnedWeights(RegionLearnedWeights &weights)
+    {
+        constexpr double EPS = 1.0e-9;
+        weights.w_alpha = std::max(EPS, weights.w_alpha);
+        weights.w_beta = std::max(EPS, weights.w_beta);
+        weights.w_delta = std::max(EPS, weights.w_delta);
+
+        const double sum = weights.w_alpha + weights.w_beta + weights.w_delta;
+        if (sum > EPS) {
+            weights.w_alpha /= sum;
+            weights.w_beta /= sum;
+            weights.w_delta /= sum;
+        } else {
+            weights.w_alpha = 1.0 / 3.0;
+            weights.w_beta = 1.0 / 3.0;
+            weights.w_delta = 1.0 / 3.0;
+        }
+    }
+
+static QoSIntentWeights
+composeFinalWeights(int qos_type, int region_id)
+{
+    QoSIntentWeights final_w;
+    const auto intent = getQoSIntentWeights(qos_type);
+    const auto reg = getRegionLearnedWeights(region_id);
+
+    // Final blending weights (equation):
+    // w_tilde_x = (w_qos_x * W_reg_x) / sum_y(w_qos_y * W_reg_y)
+    final_w.w_alpha = intent.w_alpha * reg.w_alpha;
+    final_w.w_beta = intent.w_beta * reg.w_beta;
+    final_w.w_delta = intent.w_delta * reg.w_delta;
+
+    const double sum = final_w.w_alpha + final_w.w_beta + final_w.w_delta;
+    if (sum > 0.0) {
+        final_w.w_alpha /= sum;
+        final_w.w_beta /= sum;
+        final_w.w_delta /= sum;
+    } else {
+        final_w = {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0};
+    }
+    return final_w;
+}
+
+static int
+pickBlendedLeaderCandidate(const std::vector<gem5::ruby::garnet::CandidateScore> &scores,
+                           const ObjectiveLeaders &leaders,
+                           const QoSIntentWeights &final_w)
+{
+    if (scores.empty()) {
+        return -1;
+    }
+
+    std::set<int> leader_links;
+    if (leaders.alpha_link != -1) leader_links.insert(leaders.alpha_link);
+    if (leaders.beta_link != -1) leader_links.insert(leaders.beta_link);
+    if (leaders.delta_link != -1) leader_links.insert(leaders.delta_link);
+
+    int best_link = -1;
+    double best_score = -std::numeric_limits<double>::infinity();
+
+    for (int link : leader_links) {
+        const gem5::ruby::garnet::CandidateScore *cs_ptr = nullptr;
+        for (const auto &cs : scores) {
+            if (cs.link == link) {
+                cs_ptr = &cs;
+                break;
+            }
+        }
+        if (!cs_ptr) {
+            continue;
+        }
+
+        const auto &cs = *cs_ptr;
+        const double f_q = final_w.w_alpha * cs.alpha_norm +
+                           final_w.w_beta * cs.beta_norm +
+                           final_w.w_delta * cs.delta_norm;
+        if (f_q > best_score) {
+            best_score = f_q;
+            best_link = cs.link;
+        }
+    }
+
+    return best_link;
+}
+
+static double
+computeCompositeScore(const gem5::ruby::garnet::CandidateScore &cs,
+                      const QoSIntentWeights &final_w)
+{
+    return final_w.w_alpha * cs.alpha_norm +
+           final_w.w_beta * cs.beta_norm +
+           final_w.w_delta * cs.delta_norm;
+}
+
+struct SafetyEval {
+    double C = 0.0;
+    double A = 0.0;
+    double D = 0.0;
+    bool safe = true;
+};
+
+static const gem5::ruby::garnet::CandidateScore *
+findCandidateScoreByLink(const std::vector<gem5::ruby::garnet::CandidateScore> &scores,
+                         int link);
+
+static SafetyEval
+evaluateSafetyForLeader(gem5::ruby::garnet::Router *router,
+                        int cur_region,
+                        const gem5::ruby::garnet::CandidateScore *leader_score,
+                        const std::map<std::pair<int, int>, double> &directional_costs)
+{
+    SafetyEval eval;
+    if (!router || !leader_score) {
+        eval.safe = false;
+        return eval;
+    }
+
+    const double u_port = sampleOutportUtilization(router, leader_score->link);
+    eval.C = std::max(0.0, std::min(1.0, 1.0 - u_port));
+    eval.A = std::max(0.0, std::min(1.0, router->get_monitored_A_r()));
+
+    if (cur_region >= 0 && leader_score->region_id >= 0) {
+        auto it = directional_costs.find({cur_region, leader_score->region_id});
+        if (it != directional_costs.end()) {
+            eval.D = it->second;
+        }
+    }
+
+    // Global safety thresholds (can be promoted to params later).
+    constexpr double C_MAX = 0.80;
+    constexpr double A_MAX = 0.80;
+    constexpr double D_MAX = 1.00;
+    eval.safe = (eval.C < C_MAX) && (eval.A < A_MAX) && (eval.D < D_MAX);
+    return eval;
+}
+
+static bool
+detectStage1Conflict(gem5::ruby::garnet::Router *router,
+                     int cur_region,
+                     const std::vector<gem5::ruby::garnet::CandidateScore> &scores,
+                     const ObjectiveLeaders &leaders,
+                     const std::map<std::pair<int, int>, double> &directional_costs,
+                     bool &performance_safety_conflict,
+                     bool &leader_disagreement_conflict)
+{
+    performance_safety_conflict = false;
+    leader_disagreement_conflict = false;
+
+    const auto *alpha_cs = findCandidateScoreByLink(scores, leaders.alpha_link);
+    const auto *beta_cs = findCandidateScoreByLink(scores, leaders.beta_link);
+    const auto *delta_cs = findCandidateScoreByLink(scores, leaders.delta_link);
+
+    if (!delta_cs) {
+        return false;
+    }
+
+    if (alpha_cs) {
+        const auto alpha_safe = evaluateSafetyForLeader(
+            router, cur_region, alpha_cs, directional_costs);
+        if (!alpha_safe.safe) {
+            performance_safety_conflict = true;
+        }
+    }
+    if (beta_cs) {
+        const auto beta_safe = evaluateSafetyForLeader(
+            router, cur_region, beta_cs, directional_costs);
+        if (!beta_safe.safe) {
+            performance_safety_conflict = true;
+        }
+    }
+
+    if (alpha_cs && beta_cs && delta_cs) {
+        const double v0 = alpha_cs->alpha_norm;
+        const double v1 = beta_cs->beta_norm;
+        const double v2 = delta_cs->delta_norm;
+        const double mean = (v0 + v1 + v2) / 3.0;
+        const double var = ((v0 - mean) * (v0 - mean) +
+                            (v1 - mean) * (v1 - mean) +
+                            (v2 - mean) * (v2 - mean)) / 3.0;
+
+        // Stability threshold from the decision-resolution rule.
+        constexpr double THETA = 0.02;
+        leader_disagreement_conflict = (var < THETA);
+    }
+
+    return performance_safety_conflict || leader_disagreement_conflict;
+}
+
 // NOTE: Delta thresholds and penalty/boost tunables are now per-router
 // members in RoutingUnit and initialized with sensible defaults. The
 // old static constants were not compatible with predictor output ranges
@@ -289,12 +686,228 @@ pickDeltaFromLinkVals(const std::vector<std::tuple<int, double, double>> &link_v
     return best_link;
 }
 
+struct ObjectiveStochasticCoeffs {
+    double r1 = 0.0;
+    double r2 = 0.0;
+    double A = 0.0;
+    double abs_A = 0.0;
+    double C = 1.0;
+};
+
+struct RegionStochasticBaselineState {
+    uint64_t window_t = std::numeric_limits<uint64_t>::max();
+    ObjectiveStochasticCoeffs alpha;
+    ObjectiveStochasticCoeffs beta;
+    ObjectiveStochasticCoeffs delta;
+};
+
+struct RegionObjectiveEffectivenessState {
+    uint64_t window_t = std::numeric_limits<uint64_t>::max();
+    double alpha_sum = 0.0;
+    double beta_sum = 0.0;
+    double delta_sum = 0.0;
+    uint64_t alpha_count = 0;
+    uint64_t beta_count = 0;
+    uint64_t delta_count = 0;
+
+    double F_alpha = 0.0;
+    double F_beta = 0.0;
+    double F_delta = 0.0;
+
+    int alpha_vs_baseline = 0; // +1 exceeded, -1 underperformed, 0 equal
+    int beta_vs_baseline = 0;
+    int delta_vs_baseline = 0;
+};
+
+struct RegionDirectionalSensitivityState {
+    double lambda_alpha = 1.0;
+    double lambda_beta = 1.0;
+    double lambda_delta = 1.0;
+    uint64_t last_updated_window = std::numeric_limits<uint64_t>::max();
+};
+
+static std::map<int, RegionStochasticBaselineState> g_region_stochastic_baseline;
+static std::map<int, RegionObjectiveEffectivenessState> g_region_objective_effectiveness;
+static std::map<int, RegionDirectionalSensitivityState> g_region_directional_sensitivity;
+
+static double
+computeDeterministicDecayFactor(uint64_t window_t)
+{
+    // a(t) in (0,1], monotonically decreasing with window index.
+    // Reciprocal decay keeps strictly positive support and bounded magnitude.
+    constexpr double DECAY_RATE = 0.01;
+    const double a_t = 1.0 / (1.0 + DECAY_RATE * static_cast<double>(window_t));
+    return std::max(1.0e-9, std::min(1.0, a_t));
+}
+
+static ObjectiveStochasticCoeffs
+drawObjectiveStochasticCoeffs(std::mt19937 &rng, double a_t)
+{
+    std::uniform_real_distribution<double> dist(0.0, 1.0);
+    ObjectiveStochasticCoeffs coeffs;
+    coeffs.r1 = dist(rng);
+    coeffs.r2 = dist(rng);
+
+    // Adaptive coefficient per objective/window:
+    // A_x(t) = 2*a(t)*r1_x(t) - a(t), so A_x(t) in [-a(t), a(t)].
+    coeffs.A = 2.0 * a_t * coeffs.r1 - a_t;
+    coeffs.abs_A = std::abs(coeffs.A);
+    // Stochastic baseline coefficient in [0,1].
+    coeffs.C = coeffs.r2;
+    return coeffs;
+}
+
+static const gem5::ruby::garnet::CandidateScore *
+findCandidateScoreByLink(const std::vector<gem5::ruby::garnet::CandidateScore> &scores,
+                         int link)
+{
+    for (const auto &cs : scores) {
+        if (cs.link == link) {
+            return &cs;
+        }
+    }
+    return nullptr;
+}
+
+static void
+updateRegionObjectiveEffectiveness(
+    int region_id,
+    uint64_t window_t,
+    const std::vector<gem5::ruby::garnet::CandidateScore> &scores,
+    const ObjectiveLeaders &leaders)
+{
+    if (region_id < 0 || scores.empty()) {
+        return;
+    }
+
+    auto &eff = g_region_objective_effectiveness[region_id];
+    if (eff.window_t != window_t) {
+        eff = RegionObjectiveEffectivenessState{};
+        eff.window_t = window_t;
+    }
+
+    if (const auto *alpha_cs = findCandidateScoreByLink(scores, leaders.alpha_link)) {
+        eff.alpha_sum += alpha_cs->alpha_norm;
+        eff.alpha_count++;
+        eff.F_alpha = eff.alpha_sum / static_cast<double>(eff.alpha_count);
+    }
+    if (const auto *beta_cs = findCandidateScoreByLink(scores, leaders.beta_link)) {
+        eff.beta_sum += beta_cs->beta_norm;
+        eff.beta_count++;
+        eff.F_beta = eff.beta_sum / static_cast<double>(eff.beta_count);
+    }
+    if (const auto *delta_cs = findCandidateScoreByLink(scores, leaders.delta_link)) {
+        eff.delta_sum += delta_cs->delta_norm;
+        eff.delta_count++;
+        eff.F_delta = eff.delta_sum / static_cast<double>(eff.delta_count);
+    }
+
+    auto it = g_region_stochastic_baseline.find(region_id);
+    if (it == g_region_stochastic_baseline.end() || it->second.window_t != window_t) {
+        return;
+    }
+
+    const auto &baseline = it->second;
+    auto compare_to_baseline = [](double f, double c) {
+        constexpr double EPS = 1.0e-9;
+        if (f > c + EPS) return 1;
+        if (f < c - EPS) return -1;
+        return 0;
+    };
+
+    eff.alpha_vs_baseline = compare_to_baseline(eff.F_alpha, baseline.alpha.C);
+    eff.beta_vs_baseline = compare_to_baseline(eff.F_beta, baseline.beta.C);
+    eff.delta_vs_baseline = compare_to_baseline(eff.F_delta, baseline.delta.C);
+
+    // Region-level learned weights update:
+    // Delta W_x(t) = -A_x(t) * (C_x(t) - F_x(t)).
+    // Use |A_x(t)| so update direction follows (F_x - C_x) semantics and
+    // magnitude is controlled by adaptation strength.
+    auto &region_w = getOrCreateRegionLearnedWeights(region_id);
+    region_w.w_alpha += -baseline.alpha.abs_A * (baseline.alpha.C - eff.F_alpha);
+    region_w.w_beta += -baseline.beta.abs_A * (baseline.beta.C - eff.F_beta);
+    region_w.w_delta += -baseline.delta.abs_A * (baseline.delta.C - eff.F_delta);
+
+    // Preserve simplex constraint after update: sum_x W_x(t) = 1.
+    renormalizeRegionLearnedWeights(region_w);
+}
+
+static void
+refreshRegionStochasticBaseline(int region_id, uint64_t window_t)
+{
+    if (region_id < 0) {
+        return;
+    }
+
+    auto &state = g_region_stochastic_baseline[region_id];
+    if (state.window_t == window_t) {
+        return;
+    }
+
+    // At monitoring-window boundary, adapt lambda_x for the completed
+    // window using the same stochastic adaptation signal family used for
+    // objective weights:
+    //   Delta lambda_x(t) = mu_lambda * A_x(t) * (F_x(t)-C_x(t))
+    //   lambda_x(t+1) = clamp(lambda_x(t) + Delta, [lambda_min, lambda_max])
+    if (state.window_t != std::numeric_limits<uint64_t>::max()) {
+        const uint64_t prev_window = state.window_t;
+        auto eff_it = g_region_objective_effectiveness.find(region_id);
+        if (eff_it != g_region_objective_effectiveness.end()) {
+            const auto &eff = eff_it->second;
+            if (eff.window_t == prev_window &&
+                (eff.alpha_count > 0 || eff.beta_count > 0 || eff.delta_count > 0)) {
+                auto &sens = g_region_directional_sensitivity[region_id];
+                if (sens.last_updated_window != prev_window) {
+                    constexpr double MU_LAMBDA = 0.05;   // small learning rate
+                    constexpr double LAMBDA_MIN = 0.05;  // close to zero
+                    constexpr double LAMBDA_MAX = 1.50;  // bounded secondary influence
+
+                    if (eff.alpha_count > 0) {
+                        const double delta_lambda_alpha =
+                            MU_LAMBDA * state.alpha.A * (eff.F_alpha - state.alpha.C);
+                        sens.lambda_alpha = std::max(
+                            LAMBDA_MIN,
+                            std::min(LAMBDA_MAX, sens.lambda_alpha + delta_lambda_alpha));
+                    }
+                    if (eff.beta_count > 0) {
+                        const double delta_lambda_beta =
+                            MU_LAMBDA * state.beta.A * (eff.F_beta - state.beta.C);
+                        sens.lambda_beta = std::max(
+                            LAMBDA_MIN,
+                            std::min(LAMBDA_MAX, sens.lambda_beta + delta_lambda_beta));
+                    }
+                    if (eff.delta_count > 0) {
+                        const double delta_lambda_delta =
+                            MU_LAMBDA * state.delta.A * (eff.F_delta - state.delta.C);
+                        sens.lambda_delta = std::max(
+                            LAMBDA_MIN,
+                            std::min(LAMBDA_MAX, sens.lambda_delta + delta_lambda_delta));
+                    }
+                    sens.last_updated_window = prev_window;
+                }
+            }
+        }
+    }
+
+    static std::mt19937 rng(0x5A17C0DEu);
+    const double a_t = computeDeterministicDecayFactor(window_t);
+    state.window_t = window_t;
+    state.alpha = drawObjectiveStochasticCoeffs(rng, a_t);
+    state.beta = drawObjectiveStochasticCoeffs(rng, a_t);
+    state.delta = drawObjectiveStochasticCoeffs(rng, a_t);
+}
+
 bool region_data_collected = 0;
 int g_dest_router = -1;
 int current_router = -1;
 static bool memstats_file_cleared = false;
 // Router activity counter for region/global stats collection
 int router_activity_counter = 0;
+// Rule 2 state: consecutive intra-region decisions per packet id.
+static std::map<int, int> g_packet_intra_region_streak;
+// Rule 3 state: monotonic inter-region direction per packet id.
+// 0 => unset, +1 => increasing region order, -1 => decreasing order.
+static std::map<int, int> g_packet_region_direction;
 
 namespace gem5
 {
@@ -598,6 +1211,10 @@ RoutingUnit::outportCompute(RouteInfo route, int inport,
     }
 
     if (route.dest_router == m_router->get_id()) {
+        if (route.packet_id >= 0) {
+            g_packet_intra_region_streak.erase(route.packet_id);
+            g_packet_region_direction.erase(route.packet_id);
+        }
         // Multiple NIs may be connected to this router,
         // all with output port direction = "Local"
         // Get exact outport id from table
@@ -622,7 +1239,8 @@ RoutingUnit::outportCompute(RouteInfo route, int inport,
         case CUSTOM_:
             //std::cout << "[RoutingUnit] Routing: CUSTOM_\n";
             //outport = outportComputeCustom(route, inport, inport_dirn); break;
-            outport = GWORouting(route.vnet, route.net_dest, route.dest_router); break;
+            outport = GWORouting(route.vnet, route.net_dest, route.dest_router,
+                                 route); break;
         default:
             std::cout << "[RoutingUnit] Routing: DEFAULT (TABLE_)\n";
             outport = lookupRoutingTable(route.vnet, route.net_dest, route.dest_router); break;
@@ -633,13 +1251,14 @@ RoutingUnit::outportCompute(RouteInfo route, int inport,
 }
 
 int
-RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
+RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router,
+                        const RouteInfo &route)
 {
 
     // Assign a fixed QoS type per packet (using dest_router as packet ID proxy)
     int qos_type;
     if (packet_qos_map.count(dest_router) == 0) {
-        qos_type = rand() % 2;
+        qos_type = rand() % 3;
         packet_qos_map[dest_router] = qos_type;
     } else {
         qos_type = packet_qos_map[dest_router];
@@ -655,6 +1274,8 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
     // local GwoParams when invoking the GWO helper below.
     static std::map<int, gem5::ruby::garnet::GwoRegionStats> cached_gwo_region_stats;
     static int gwo_stats_refresh_counter = 0;
+    static std::map<std::pair<int, int>, double> cached_directional_costs;
+    static int directional_cost_refresh_counter = 0;
 
 
 
@@ -676,14 +1297,153 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             output_link_candidates.push_back(link);
         }
     }
+
+    const int current_router_id = m_router->get_id();
+    const int current_region_id = getRegionForRouter(current_router_id);
+    const int packet_id = route.packet_id;
+    int intra_streak = 0;
+    if (packet_id >= 0 && g_packet_intra_region_streak.count(packet_id)) {
+        intra_streak = g_packet_intra_region_streak[packet_id];
+    }
+    int region_direction = 0;
+    if (packet_id >= 0 && g_packet_region_direction.count(packet_id)) {
+        region_direction = g_packet_region_direction[packet_id];
+    }
+
+    auto resolveNextRouter = [&](int link) -> int {
+        int next_router_id = getNextHopRouterFromTopology(current_router_id, link);
+        if (next_router_id == -1) {
+            MachineID mid = m_routing_table[vnet][link].smallestElement();
+            next_router_id = mid.getNum();
+        }
+        return next_router_id;
+    };
+
+    auto finalizeChoice = [&](int chosen_link) -> int {
+        if (packet_id < 0) {
+            return chosen_link;
+        }
+        int next_router_id = resolveNextRouter(chosen_link);
+        int next_region_id = getRegionForRouter(next_router_id);
+        if (current_region_id != -1 && next_region_id == current_region_id) {
+            g_packet_intra_region_streak[packet_id] = intra_streak + 1;
+        } else {
+            g_packet_intra_region_streak[packet_id] = 0;
+            if (current_region_id != -1 && next_region_id != -1) {
+                int diff = next_region_id - current_region_id;
+                if (diff > 0) {
+                    g_packet_region_direction[packet_id] = +1;
+                } else if (diff < 0) {
+                    g_packet_region_direction[packet_id] = -1;
+                }
+            }
+        }
+        return chosen_link;
+    };
+
+    // Rule 1 (Directional progress): prune candidates that move strictly
+    // away from destination based on shortest-hop distance to dest_router.
+    // Keep candidates with non-increasing distance; disallow increasing.
+    {
+        int current_dist = getShortestRouterDistance(current_router_id,
+                                                     dest_router);
+        if (current_dist >= 0) {
+            std::vector<int> pruned_candidates;
+            pruned_candidates.reserve(output_link_candidates.size());
+            for (int link : output_link_candidates) {
+                int next_router_id = resolveNextRouter(link);
+
+                int next_dist = getShortestRouterDistance(next_router_id,
+                                                          dest_router);
+                // If distance is unknown, keep candidate (insufficient topology
+                // data). Otherwise keep only non-increasing paths.
+                if (next_dist == -1 || next_dist <= current_dist) {
+                    pruned_candidates.push_back(link);
+                }
+            }
+
+            if (!pruned_candidates.empty()) {
+                output_link_candidates.swap(pruned_candidates);
+                num_candidates = output_link_candidates.size();
+            } else {
+                fatal("Fatal Error:: No directional-progress candidate exists from Router %d to destination %d.",
+                      current_router_id, dest_router);
+                exit(0);
+            }
+        }
+    }
+
+    // Rule 2 (Bounded intra-region traversal): after 2 consecutive
+    // intra-region decisions for this packet, disallow further intra-region
+    // candidates until packet exits to another region.
+    if (intra_streak >= 2 && current_region_id != -1) {
+        std::vector<int> bounded_candidates;
+        bounded_candidates.reserve(output_link_candidates.size());
+        for (int link : output_link_candidates) {
+            int next_router_id = resolveNextRouter(link);
+            int next_region_id = getRegionForRouter(next_router_id);
+            if (next_region_id != current_region_id) {
+                bounded_candidates.push_back(link);
+            }
+        }
+        if (!bounded_candidates.empty()) {
+            output_link_candidates.swap(bounded_candidates);
+            num_candidates = output_link_candidates.size();
+        }
+    }
+
+    // Rule 3 (Acyclic inter-region ordering): inter-region transitions must
+    // follow one monotonic direction per packet (increasing or decreasing
+    // region index). Direction is fixed on first inter-region transition.
+    if (current_region_id != -1) {
+        std::vector<int> pre_rule3_candidates = output_link_candidates;
+        std::vector<int> ordered_candidates;
+        ordered_candidates.reserve(output_link_candidates.size());
+        for (int link : output_link_candidates) {
+            int next_router_id = resolveNextRouter(link);
+            int next_region_id = getRegionForRouter(next_router_id);
+            if (next_region_id == -1 || next_region_id == current_region_id ||
+                region_direction == 0) {
+                // Unknown region, intra-region movement, or direction not yet
+                // set: keep candidate.
+                ordered_candidates.push_back(link);
+                continue;
+            }
+
+            int diff = next_region_id - current_region_id;
+            if ((region_direction > 0 && diff > 0) ||
+                (region_direction < 0 && diff < 0)) {
+                ordered_candidates.push_back(link);
+            }
+        }
+
+        if (!ordered_candidates.empty()) {
+            output_link_candidates.swap(ordered_candidates);
+            num_candidates = output_link_candidates.size();
+        } else {
+            // Safety fallback: if Rule 3 would remove all choices, keep the
+            // original pre-Rule-3 candidates to preserve forward progress.
+            output_link_candidates.swap(pre_rule3_candidates);
+            num_candidates = output_link_candidates.size();
+        }
+    }
     //std::cout << "num_candidates=" << num_candidates;
 
-    // --- Unified GWO-style scoring path (optional, per-router) ---
+    // --- Unified GWO-style scoring path (per-router) ---
     // If the router has GWO enabled, build candidate infos and consult the
     // RoutingGWO helper which computes normalized alpha/beta/delta, picks
     // per-QoS or combined links, and can adapt weights.
     static std::map<int, gem5::ruby::garnet::GwoRegionStats> cached_gwo_region_stats_custom;
     static int gwo_stats_refresh_counter_custom = 0;
+
+    if (cached_directional_costs.empty() || region_data_collected ||
+        directional_cost_refresh_counter >= gwo_update_interval) {
+        cached_directional_costs = parseLatestDirectionalCosts(
+            "src/mem/ruby/network/garnet/region_aggregate_stats.txt");
+        directional_cost_refresh_counter = 0;
+    } else {
+        directional_cost_refresh_counter++;
+    }
 
     if (enable_gwo && output_link_candidates.size() > 0) {
         // Build candidate infos
@@ -787,7 +1547,139 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
         local_gwo_params.w_beta = gwo_w_beta;
         local_gwo_params.w_delta = gwo_w_delta;
 
+        const int cur_region_for_window = getRegionForRouter(m_router->get_id());
+        const uint64_t window_t = static_cast<uint64_t>(curTick()) /
+            static_cast<uint64_t>(std::max(1, gwo_update_interval));
+        refreshRegionStochasticBaseline(cur_region_for_window, window_t);
+
         auto scores = gem5::ruby::garnet::computeCandidateScores(candidate_infos, cached_gwo_region_stats_custom, local_gwo_params);
+
+        // Hierarchical alpha projection:
+        // alpha(c) = -(phi_loc + lambda_alpha * D_eff(R_cur -> R(c)))
+        // where phi_loc = W_r + S_r + O_r (normalized).
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            const double o_r = static_cast<double>(m_router->get_monitored_O_r()) / 100.0;
+            const double s_r = static_cast<double>(m_router->get_monitored_S_r()) / 100.0;
+            const double w_r = static_cast<double>(m_router->get_monitored_W_r()) / 100.0;
+            const double phi_loc = o_r + s_r + w_r;
+            double lambda_alpha = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_alpha = sens_it->second.lambda_alpha;
+            }
+
+            std::vector<double> alpha_raw(scores.size(), 0.0);
+            double min_alpha_raw = std::numeric_limits<double>::infinity();
+            double max_alpha_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+                alpha_raw[i] = -(phi_loc + lambda_alpha * d_eff);
+                if (alpha_raw[i] < min_alpha_raw) min_alpha_raw = alpha_raw[i];
+                if (alpha_raw[i] > max_alpha_raw) max_alpha_raw = alpha_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_alpha_raw > min_alpha_raw) {
+                    scores[i].alpha_norm = (alpha_raw[i] - min_alpha_raw) /
+                                           (max_alpha_raw - min_alpha_raw);
+                } else {
+                    scores[i].alpha_norm = 0.5;
+                }
+            }
+        }
+
+        // Hierarchical beta projection:
+        // beta(c) = U_{p(c)} - lambda_beta * D_eff(R_cur -> R(c)).
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            double lambda_beta = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_beta = sens_it->second.lambda_beta;
+            }
+
+            std::vector<double> beta_raw(scores.size(), 0.0);
+            double min_beta_raw = std::numeric_limits<double>::infinity();
+            double max_beta_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+
+                const double u_port = sampleOutportUtilization(m_router, scores[i].link);
+                beta_raw[i] = u_port - lambda_beta * d_eff;
+                if (beta_raw[i] < min_beta_raw) min_beta_raw = beta_raw[i];
+                if (beta_raw[i] > max_beta_raw) max_beta_raw = beta_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_beta_raw > min_beta_raw) {
+                    scores[i].beta_norm = (beta_raw[i] - min_beta_raw) /
+                                          (max_beta_raw - min_beta_raw);
+                } else {
+                    scores[i].beta_norm = 0.5;
+                }
+            }
+        }
+
+        // Hierarchical delta projection:
+        // delta(c) = -(C_{p(c)} + A_{p(c)} + lambda_delta * D_eff(R_cur -> R(c))).
+        // C_p is derived from local per-port draining capability as (1 - U_p),
+        // and A_p uses the local aging proxy A_r.
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            double lambda_delta = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_delta = sens_it->second.lambda_delta;
+            }
+
+            std::vector<double> delta_raw(scores.size(), 0.0);
+            double min_delta_raw = std::numeric_limits<double>::infinity();
+            double max_delta_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+
+                const double u_port = sampleOutportUtilization(m_router, scores[i].link);
+                const double c_port = std::max(0.0, std::min(1.0, 1.0 - u_port));
+                const double a_port = std::max(0.0, std::min(1.0, m_router->get_monitored_A_r()));
+                delta_raw[i] = -(c_port + a_port + lambda_delta * d_eff);
+                if (delta_raw[i] < min_delta_raw) min_delta_raw = delta_raw[i];
+                if (delta_raw[i] > max_delta_raw) max_delta_raw = delta_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_delta_raw > min_delta_raw) {
+                    scores[i].delta_norm = (delta_raw[i] - min_delta_raw) /
+                                           (max_delta_raw - min_delta_raw);
+                } else {
+                    scores[i].delta_norm = 0.5;
+                }
+            }
+        }
 
         // Apply per-router predicted congestion penalty to alpha and beta
         // Assumption: get_predicted_congestion() returns 0..100 (percent).
@@ -832,12 +1724,35 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             }
         }
 
+        // Leader extraction: c_x = argmax_c x(c), x in {alpha, beta, delta}
+        const auto leaders = extractObjectiveLeaders(scores);
+        updateRegionObjectiveEffectiveness(
+            cur_region_for_window, window_t, scores, leaders);
+
         int chosen_link = -1;
-        if (trigger_delta_boost) {
-            double best_delta = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.delta_norm > best_delta) { best_delta = cs.delta_norm; chosen_link = cs.link; }
+        bool performance_safety_conflict = false;
+        bool leader_disagreement_conflict = false;
+        if (detectStage1Conflict(m_router, cur_region_for_window, scores, leaders,
+                                 cached_directional_costs,
+                                 performance_safety_conflict,
+                                 leader_disagreement_conflict)) {
+            chosen_link = leaders.delta_link;
+            if (chosen_link != -1) {
+                gem5::ruby::garnet::updateWeightsGWO(local_gwo_params, scores, cached_gwo_region_stats_custom);
+                gwo_w_alpha = local_gwo_params.w_alpha;
+                gwo_w_beta = local_gwo_params.w_beta;
+                gwo_w_delta = local_gwo_params.w_delta;
+                output_link = chosen_link;
+                std::cout << "[CustomRouting:GWO] RoutingUsed=DELTA  Link=" << output_link
+                          << " (Stage1 conflict: safety=" << performance_safety_conflict
+                          << ", disagreement=" << leader_disagreement_conflict << ")"
+                          << std::endl;
+                return finalizeChoice(output_link);
             }
+        }
+
+        if (trigger_delta_boost) {
+            chosen_link = leaders.delta_link;
             if (chosen_link != -1) {
                 gem5::ruby::garnet::updateWeightsGWO(local_gwo_params, scores, cached_gwo_region_stats_custom);
                 // persist weights
@@ -846,20 +1761,55 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
                 gwo_w_delta = local_gwo_params.w_delta;
                 output_link = chosen_link;
                 std::cout << "[CustomRouting:GWO] RoutingUsed=DELTA  Link=" << output_link << " (Delta override)" << std::endl;
-                return output_link;
+                return finalizeChoice(output_link);
             }
         }
 
-        // Per-QoS selection using normalized metrics
-        if (qos_type == 0) {
-            double best_alpha = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.alpha_norm > best_alpha) { best_alpha = cs.alpha_norm; chosen_link = cs.link; }
-            }
-        } else if (qos_type == 1) {
-            double best_beta = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.beta_norm > best_beta) { best_beta = cs.beta_norm; chosen_link = cs.link; }
+        // Per-QoS two-layer weighted selection (intent x learned).
+        if (qos_type == 0 || qos_type == 1 || qos_type == 2) {
+            const int cur_region_for_qos = getRegionForRouter(m_router->get_id());
+            const auto final_w = composeFinalWeights(qos_type, cur_region_for_qos);
+            chosen_link = pickBlendedLeaderCandidate(scores, leaders, final_w);
+
+            // Stage 3: Direct-port preference under local equivalence.
+            // If a direct-destination candidate is feasible and within epsilon
+            // of blended c*, prefer it to avoid unnecessary deviation.
+            constexpr double DIRECT_EQ_EPSILON = 0.10;
+            if (chosen_link != -1) {
+                const auto *chosen_cs = findCandidateScoreByLink(scores, chosen_link);
+                if (chosen_cs) {
+                    double best_direct_score = -std::numeric_limits<double>::infinity();
+                    int best_direct_link = -1;
+                    for (int link : output_link_candidates) {
+                        if (resolveNextRouter(link) != dest_router) {
+                            continue;
+                        }
+                        const auto *direct_cs = findCandidateScoreByLink(scores, link);
+                        if (!direct_cs) {
+                            continue;
+                        }
+
+                        const auto safety_eval = evaluateSafetyForLeader(
+                            m_router, cur_region_for_qos, direct_cs,
+                            cached_directional_costs);
+                        if (!safety_eval.safe) {
+                            continue;
+                        }
+
+                        const double f_direct = computeCompositeScore(*direct_cs, final_w);
+                        if (f_direct > best_direct_score) {
+                            best_direct_score = f_direct;
+                            best_direct_link = link;
+                        }
+                    }
+
+                    if (best_direct_link != -1) {
+                        const double f_star = computeCompositeScore(*chosen_cs, final_w);
+                        if (best_direct_score >= (f_star - DIRECT_EQ_EPSILON)) {
+                            chosen_link = best_direct_link;
+                        }
+                    }
+                }
             }
         } else {
             chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params, cached_gwo_region_stats_custom);
@@ -872,13 +1822,15 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             gwo_w_delta = local_gwo_params.w_delta;
             output_link = chosen_link;
             if (qos_type == 0) {
-                std::cout << "[CustomRouting:GWO] RoutingUsed=ALPHA  Link=" << output_link << std::endl;
+                std::cout << "[CustomRouting:GWO] RoutingUsed=QOS_LAT_WEIGHTED  Link=" << output_link << std::endl;
             } else if (qos_type == 1) {
-                std::cout << "[CustomRouting:GWO] RoutingUsed=BETA   Link=" << output_link << std::endl;
+                std::cout << "[CustomRouting:GWO] RoutingUsed=QOS_BW_WEIGHTED   Link=" << output_link << std::endl;
+            } else if (qos_type == 2) {
+                std::cout << "[CustomRouting:GWO] RoutingUsed=QOS_SAFE_WEIGHTED Link=" << output_link << std::endl;
             } else {
                 std::cout << "[CustomRouting:GWO] RoutingUsed=COMBINED  Link=" << output_link << std::endl;
             }
-            return output_link;
+            return finalizeChoice(output_link);
         }
         // else fall back to the existing per-QoS legacy logic below
     }
@@ -986,7 +1938,139 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
         local_gwo_params.w_beta = gwo_w_beta;
         local_gwo_params.w_delta = gwo_w_delta;
 
+        const int cur_region_for_window = getRegionForRouter(m_router->get_id());
+        const uint64_t window_t = static_cast<uint64_t>(curTick()) /
+            static_cast<uint64_t>(std::max(1, gwo_update_interval));
+        refreshRegionStochasticBaseline(cur_region_for_window, window_t);
+
         auto scores = gem5::ruby::garnet::computeCandidateScores(candidate_infos, cached_gwo_region_stats, local_gwo_params);
+
+        // Hierarchical alpha projection:
+        // alpha(c) = -(phi_loc + lambda_alpha * D_eff(R_cur -> R(c)))
+        // where phi_loc = W_r + S_r + O_r (normalized).
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            const double o_r = static_cast<double>(m_router->get_monitored_O_r()) / 100.0;
+            const double s_r = static_cast<double>(m_router->get_monitored_S_r()) / 100.0;
+            const double w_r = static_cast<double>(m_router->get_monitored_W_r()) / 100.0;
+            const double phi_loc = o_r + s_r + w_r;
+            double lambda_alpha = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_alpha = sens_it->second.lambda_alpha;
+            }
+
+            std::vector<double> alpha_raw(scores.size(), 0.0);
+            double min_alpha_raw = std::numeric_limits<double>::infinity();
+            double max_alpha_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+                alpha_raw[i] = -(phi_loc + lambda_alpha * d_eff);
+                if (alpha_raw[i] < min_alpha_raw) min_alpha_raw = alpha_raw[i];
+                if (alpha_raw[i] > max_alpha_raw) max_alpha_raw = alpha_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_alpha_raw > min_alpha_raw) {
+                    scores[i].alpha_norm = (alpha_raw[i] - min_alpha_raw) /
+                                           (max_alpha_raw - min_alpha_raw);
+                } else {
+                    scores[i].alpha_norm = 0.5;
+                }
+            }
+        }
+
+        // Hierarchical beta projection:
+        // beta(c) = U_{p(c)} - lambda_beta * D_eff(R_cur -> R(c)).
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            double lambda_beta = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_beta = sens_it->second.lambda_beta;
+            }
+
+            std::vector<double> beta_raw(scores.size(), 0.0);
+            double min_beta_raw = std::numeric_limits<double>::infinity();
+            double max_beta_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+
+                const double u_port = sampleOutportUtilization(m_router, scores[i].link);
+                beta_raw[i] = u_port - lambda_beta * d_eff;
+                if (beta_raw[i] < min_beta_raw) min_beta_raw = beta_raw[i];
+                if (beta_raw[i] > max_beta_raw) max_beta_raw = beta_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_beta_raw > min_beta_raw) {
+                    scores[i].beta_norm = (beta_raw[i] - min_beta_raw) /
+                                          (max_beta_raw - min_beta_raw);
+                } else {
+                    scores[i].beta_norm = 0.5;
+                }
+            }
+        }
+
+        // Hierarchical delta projection:
+        // delta(c) = -(C_{p(c)} + A_{p(c)} + lambda_delta * D_eff(R_cur -> R(c))).
+        // C_p is derived from local per-port draining capability as (1 - U_p),
+        // and A_p uses the local aging proxy A_r.
+        {
+            const int cur_region = getRegionForRouter(m_router->get_id());
+            double lambda_delta = 1.0;
+            auto sens_it = g_region_directional_sensitivity.find(cur_region);
+            if (sens_it != g_region_directional_sensitivity.end()) {
+                lambda_delta = sens_it->second.lambda_delta;
+            }
+
+            std::vector<double> delta_raw(scores.size(), 0.0);
+            double min_delta_raw = std::numeric_limits<double>::infinity();
+            double max_delta_raw = -std::numeric_limits<double>::infinity();
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                double d_eff = 0.0;
+                int cand_region = scores[i].region_id;
+                if (cur_region >= 0 && cand_region >= 0) {
+                    auto it = cached_directional_costs.find({cur_region, cand_region});
+                    if (it != cached_directional_costs.end()) {
+                        d_eff = it->second;
+                    }
+                }
+
+                const double u_port = sampleOutportUtilization(m_router, scores[i].link);
+                const double c_port = std::max(0.0, std::min(1.0, 1.0 - u_port));
+                const double a_port = std::max(0.0, std::min(1.0, m_router->get_monitored_A_r()));
+                delta_raw[i] = -(c_port + a_port + lambda_delta * d_eff);
+                if (delta_raw[i] < min_delta_raw) min_delta_raw = delta_raw[i];
+                if (delta_raw[i] > max_delta_raw) max_delta_raw = delta_raw[i];
+            }
+
+            for (size_t i = 0; i < scores.size(); ++i) {
+                if (max_delta_raw > min_delta_raw) {
+                    scores[i].delta_norm = (delta_raw[i] - min_delta_raw) /
+                                           (max_delta_raw - min_delta_raw);
+                } else {
+                    scores[i].delta_norm = 0.5;
+                }
+            }
+        }
 
         // Apply per-router predicted congestion penalty to alpha and beta
         // Use the current router's predictor output (per-decision). See notes above.
@@ -1009,6 +2093,31 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
         }
 
     int chosen_link = -1;
+        const auto leaders = extractObjectiveLeaders(scores);
+        updateRegionObjectiveEffectiveness(
+            cur_region_for_window, window_t, scores, leaders);
+
+        bool performance_safety_conflict = false;
+        bool leader_disagreement_conflict = false;
+        if (detectStage1Conflict(m_router, cur_region_for_window, scores, leaders,
+                                 cached_directional_costs,
+                                 performance_safety_conflict,
+                                 leader_disagreement_conflict)) {
+            chosen_link = leaders.delta_link;
+            if (chosen_link != -1) {
+                gem5::ruby::garnet::updateWeightsGWO(local_gwo_params, scores, cached_gwo_region_stats);
+                gwo_w_alpha = local_gwo_params.w_alpha;
+                gwo_w_beta = local_gwo_params.w_beta;
+                gwo_w_delta = local_gwo_params.w_delta;
+                output_link = chosen_link;
+                std::cout << "[GWORouting] RoutingUsed=DELTA  Link=" << output_link
+                          << " (Stage1 conflict: safety=" << performance_safety_conflict
+                          << ", disagreement=" << leader_disagreement_conflict << ")"
+                          << std::endl;
+                return finalizeChoice(output_link);
+            }
+        }
+
         // If predicted congestion or aging is sufficiently high, choose Delta-best (avoid congestion/aging)
         bool ema_trigger = false;
 #ifdef PROACTIVE_GWO_EMA
@@ -1022,10 +2131,7 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
 #endif
         if (static_cast<double>(get_predicted_congestion()) > static_cast<double>(m_proactive_delta_cong_threshold) ||
             get_predicted_aging() > m_proactive_delta_age_threshold || ema_trigger) {
-            double best_delta = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.delta_norm > best_delta) { best_delta = cs.delta_norm; chosen_link = cs.link; }
-            }
+            chosen_link = leaders.delta_link;
             if (chosen_link != -1) {
                 gem5::ruby::garnet::updateWeightsGWO(local_gwo_params, scores, cached_gwo_region_stats);
                 // write back adapted weights to per-router members
@@ -1034,20 +2140,53 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
                 gwo_w_delta = local_gwo_params.w_delta;
                 output_link = chosen_link;
                 std::cout << "[GWORouting] RoutingUsed=DELTA  Link=" << output_link << " (Delta override due to high cong/age)" << std::endl;
-                return output_link;
+                return finalizeChoice(output_link);
             }
         }
 
-        // Otherwise pick per-QoS best: qos 0 -> highest alpha, qos 1 -> highest beta
-        if (qos_type == 0) {
-            double best_alpha = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.alpha_norm > best_alpha) { best_alpha = cs.alpha_norm; chosen_link = cs.link; }
-            }
-        } else if (qos_type == 1) {
-            double best_beta = -1.0;
-            for (const auto &cs : scores) {
-                if (cs.beta_norm > best_beta) { best_beta = cs.beta_norm; chosen_link = cs.link; }
+        // Otherwise pick using QoS intent combined with learned regional weights.
+        if (qos_type == 0 || qos_type == 1 || qos_type == 2) {
+            const int cur_region_for_qos = getRegionForRouter(m_router->get_id());
+            const auto final_w = composeFinalWeights(qos_type, cur_region_for_qos);
+            chosen_link = pickBlendedLeaderCandidate(scores, leaders, final_w);
+
+            // Stage 3: Direct-port preference under local equivalence.
+            constexpr double DIRECT_EQ_EPSILON = 0.10;
+            if (chosen_link != -1) {
+                const auto *chosen_cs = findCandidateScoreByLink(scores, chosen_link);
+                if (chosen_cs) {
+                    double best_direct_score = -std::numeric_limits<double>::infinity();
+                    int best_direct_link = -1;
+                    for (int link : output_link_candidates) {
+                        if (resolveNextRouter(link) != dest_router) {
+                            continue;
+                        }
+                        const auto *direct_cs = findCandidateScoreByLink(scores, link);
+                        if (!direct_cs) {
+                            continue;
+                        }
+
+                        const auto safety_eval = evaluateSafetyForLeader(
+                            m_router, cur_region_for_qos, direct_cs,
+                            cached_directional_costs);
+                        if (!safety_eval.safe) {
+                            continue;
+                        }
+
+                        const double f_direct = computeCompositeScore(*direct_cs, final_w);
+                        if (f_direct > best_direct_score) {
+                            best_direct_score = f_direct;
+                            best_direct_link = link;
+                        }
+                    }
+
+                    if (best_direct_link != -1) {
+                        const double f_star = computeCompositeScore(*chosen_cs, final_w);
+                        if (best_direct_score >= (f_star - DIRECT_EQ_EPSILON)) {
+                            chosen_link = best_direct_link;
+                        }
+                    }
+                }
             }
         } else {
             chosen_link = gem5::ruby::garnet::pickBestLinkFromScores(scores, local_gwo_params, cached_gwo_region_stats);
@@ -1061,13 +2200,15 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
             gwo_w_delta = local_gwo_params.w_delta;
             output_link = chosen_link;
             if (qos_type == 0) {
-                std::cout << "[GWORouting] RoutingUsed=ALPHA  Link=" << output_link << " (latency-sensitive)" << std::endl;
+                std::cout << "[GWORouting] RoutingUsed=QOS_LAT_WEIGHTED  Link=" << output_link << std::endl;
             } else if (qos_type == 1) {
-                std::cout << "[GWORouting] RoutingUsed=BETA   Link=" << output_link << " (bandwidth-sensitive)" << std::endl;
+                std::cout << "[GWORouting] RoutingUsed=QOS_BW_WEIGHTED   Link=" << output_link << std::endl;
+            } else if (qos_type == 2) {
+                std::cout << "[GWORouting] RoutingUsed=QOS_SAFE_WEIGHTED Link=" << output_link << std::endl;
             } else {
                 std::cout << "[GWORouting] RoutingUsed=COMBINED  Link=" << output_link << std::endl;
             }
-            return output_link;
+            return finalizeChoice(output_link);
         }
         // else fall through to existing QoS-specific logic
     }
@@ -1385,7 +2526,7 @@ RoutingUnit::GWORouting(int vnet, NetDest msg_destination, int dest_router)
     //panic("%s Routing table executed", __FUNCTION__);
 
     std::cout << "Output Link selected: " << output_link <<"\n";
-    return output_link;
+    return finalizeChoice(output_link);
 }
 
 

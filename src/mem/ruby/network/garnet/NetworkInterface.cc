@@ -37,6 +37,9 @@
 #include<string.h>
 #include<fstream>
 #include<iostream>
+#include <map>
+#include <sstream>
+#include <limits>
 #include "base/cast.hh"
 #include "debug/RubyNetwork.hh"
 #include "mem/ruby/network/garnet/dnn_data_tag.hh"
@@ -44,6 +47,92 @@
 #include "mem/ruby/network/garnet/Credit.hh"
 #include "mem/ruby/network/garnet/flitBuffer.hh"
 #include "mem/ruby/slicc_interface/Message.hh"
+
+#ifndef monitoring_enabled
+#define monitoring_enabled 1
+#endif
+
+namespace {
+
+struct LatencySlowdownAgg
+{
+    double sum_sigma = 0.0;
+    uint64_t sample_count = 0;
+    uint64_t window_start = 0;
+};
+
+static int
+getRegionForRouterNI(int router_id)
+{
+    static std::map<int, int> router_region_map;
+    if (router_region_map.empty()) {
+        router_region_map[64] = 0; router_region_map[0] = 0; router_region_map[1] = 0; router_region_map[4] = 0; router_region_map[5] = 0;
+        router_region_map[65] = 1; router_region_map[2] = 1; router_region_map[3] = 1; router_region_map[6] = 1; router_region_map[7] = 1;
+        router_region_map[66] = 2; router_region_map[67] = 3; router_region_map[16] = 3; router_region_map[17] = 3; router_region_map[20] = 3; router_region_map[21] = 3;
+        router_region_map[68] = 4; router_region_map[18] = 4; router_region_map[19] = 4; router_region_map[22] = 4; router_region_map[23] = 4;
+        router_region_map[69] = 5;
+        router_region_map[70] = 6; router_region_map[8] = 6; router_region_map[9] = 6; router_region_map[12] = 6; router_region_map[13] = 6;
+        router_region_map[71] = 7; router_region_map[10] = 7; router_region_map[11] = 7; router_region_map[14] = 7; router_region_map[15] = 7;
+        router_region_map[72] = 8;
+        router_region_map[73] = 9; router_region_map[24] = 9; router_region_map[25] = 9; router_region_map[28] = 9; router_region_map[29] = 9;
+        router_region_map[74] = 10; router_region_map[26] = 10; router_region_map[27] = 10; router_region_map[30] = 10; router_region_map[31] = 10;
+        router_region_map[75] = 11;
+        router_region_map[76] = 12;
+        router_region_map[77] = 13; router_region_map[32] = 13; router_region_map[33] = 13; router_region_map[36] = 13; router_region_map[37] = 13;
+        router_region_map[78] = 14; router_region_map[34] = 14; router_region_map[35] = 14; router_region_map[38] = 14; router_region_map[39] = 14;
+        router_region_map[79] = 15;
+        router_region_map[80] = 16; router_region_map[48] = 16; router_region_map[49] = 16; router_region_map[52] = 16; router_region_map[53] = 16;
+        router_region_map[81] = 17; router_region_map[50] = 17; router_region_map[51] = 17; router_region_map[54] = 17; router_region_map[55] = 17;
+        router_region_map[82] = 18;
+        router_region_map[83] = 19; router_region_map[40] = 19; router_region_map[41] = 19; router_region_map[44] = 19; router_region_map[45] = 19;
+        router_region_map[84] = 20; router_region_map[42] = 20; router_region_map[43] = 20; router_region_map[46] = 20; router_region_map[47] = 20;
+        router_region_map[85] = 21;
+        router_region_map[86] = 22; router_region_map[56] = 22; router_region_map[57] = 22; router_region_map[60] = 22; router_region_map[61] = 22;
+        router_region_map[87] = 23; router_region_map[58] = 23; router_region_map[59] = 23; router_region_map[62] = 23; router_region_map[63] = 23;
+    }
+
+    auto it = router_region_map.find(router_id);
+    if (it != router_region_map.end())
+        return it->second;
+    return -1;
+}
+
+static double
+getRefLatencyByRegionPair(int src_region, int dst_region)
+{
+    static bool loaded = false;
+    static std::map<std::pair<int, int>, double> ref_table;
+
+    if (!loaded) {
+        std::ifstream ref_file("src/mem/ruby/network/garnet/region_pair_ref_latency.txt");
+        std::string line;
+        while (std::getline(ref_file, line)) {
+            if (line.empty() || line[0] == '#')
+                continue;
+            std::istringstream iss(line);
+            int rs = -1;
+            int rd = -1;
+            double lref = 0.0;
+            if (iss >> rs >> rd >> lref) {
+                if (rs >= 0 && rd >= 0 && lref > 0.0) {
+                    ref_table[{rs, rd}] = lref;
+                }
+            }
+        }
+        loaded = true;
+    }
+
+    auto key = std::make_pair(src_region, dst_region);
+    auto it = ref_table.find(key);
+    if (it != ref_table.end() && it->second > 0.0) {
+        return it->second;
+    }
+
+    // Fallback if offline table is unavailable: neutral non-zero baseline.
+    return 1.0;
+}
+
+} // anonymous namespace
 
 namespace gem5
 {
@@ -53,6 +142,11 @@ namespace ruby
 
 namespace garnet
 {
+
+std::map<int, double> g_router_avg_sigma_window;
+std::map<int, uint64_t> g_router_sigma_window_samples;
+std::map<int, double> g_router_sigma_interval_sum;
+std::map<int, uint64_t> g_router_sigma_interval_count;
 
 NetworkInterface::NetworkInterface(const Params &p)
   : ClockedObject(p), Consumer(this), m_id(p.id),
@@ -194,6 +288,75 @@ NetworkInterface::incrementStats(flit *t_flit)
         m_net_ptr->increment_received_packets(vnet);
         m_net_ptr->increment_packet_network_latency(network_delay, vnet);
         m_net_ptr->increment_packet_queueing_latency(queueing_delay, vnet);
+
+#if monitoring_enabled
+        // End-to-end latency slowdown sample at destination ejection:
+        // sigma_k = l_k / l_ref[R_s, R_d]
+        static std::map<int, LatencySlowdownAgg> latency_window_by_dest_router;
+        static bool latency_file_cleared = false;
+        static const uint64_t SLOWDOWN_WINDOW_TICKS = 10000;
+
+        if (!latency_file_cleared) {
+            // if (FILE *fclear = fopen("src/mem/ruby/network/garnet/router_latency_slowdown_stats.txt", "w")) {
+            //     fprintf(fclear, "Tick DestRouter SrcRegion DstRegion AvgSigma Samples\n");
+            //     fclose(fclear);
+            // }
+            latency_file_cleared = true;
+        }
+
+        const RouteInfo route = t_flit->get_route();
+        const int src_region = getRegionForRouterNI(route.src_router);
+        const int dst_region = getRegionForRouterNI(route.dest_router);
+
+        const Tick t_inj = t_flit->get_enqueue_time();
+        const Tick t_exit = t_flit->get_dequeue_time();
+        const Tick e2e_latency = (t_exit >= t_inj) ? (t_exit - t_inj) : 0;
+
+        const double lref = getRefLatencyByRegionPair(src_region, dst_region);
+        const double sigma = static_cast<double>(e2e_latency) /
+                             std::max(1.0, lref);
+
+        // Interval accumulators for region-level L_R(t) over monitoring window.
+        g_router_sigma_interval_sum[route.dest_router] += sigma;
+        g_router_sigma_interval_count[route.dest_router] += 1;
+
+        auto &agg = latency_window_by_dest_router[route.dest_router];
+        if (agg.window_start == 0)
+            agg.window_start = curTick();
+
+        agg.sum_sigma += sigma;
+        agg.sample_count++;
+
+        g_router_avg_sigma_window[route.dest_router] =
+            agg.sum_sigma / static_cast<double>(agg.sample_count);
+        g_router_sigma_window_samples[route.dest_router] = agg.sample_count;
+
+        if (curTick() - agg.window_start >= SLOWDOWN_WINDOW_TICKS) {
+            const uint64_t completed_samples = agg.sample_count;
+            const double avg_sigma =
+                (agg.sample_count > 0)
+                ? (agg.sum_sigma / static_cast<double>(agg.sample_count))
+                : 0.0;
+
+            if (FILE *fslow = fopen("src/mem/ruby/network/garnet/router_latency_slowdown_stats.txt", "a")) {
+                fprintf(fslow, "%lu %d %d %d %.6f %llu\n",
+                        (unsigned long)curTick(),
+                        route.dest_router,
+                        src_region,
+                        dst_region,
+                        avg_sigma,
+                        (unsigned long long)agg.sample_count);
+                fclose(fslow);
+            }
+
+            agg.sum_sigma = 0.0;
+            agg.sample_count = 0;
+            agg.window_start = curTick();
+
+            g_router_avg_sigma_window[route.dest_router] = avg_sigma;
+            g_router_sigma_window_samples[route.dest_router] = completed_samples;
+        }
+#endif
     }
 
     // Hops
@@ -508,6 +671,8 @@ NetworkInterface::flitisizeMessage(MsgPtr msg_ptr, int vnet)
         // NetDest format is used by the routing table
         // Custom routing algorithms just need destID
 
+        int packet_id = m_net_ptr->getNextPacketID();
+
         RouteInfo route;
         route.vnet = vnet;
         route.net_dest = new_net_msg_ptr->getDestination();
@@ -519,10 +684,10 @@ NetworkInterface::flitisizeMessage(MsgPtr msg_ptr, int vnet)
         // initialize hops_traversed to -1
         // so that the first router increments it to 0
         route.hops_traversed = -1;
+        route.packet_id = packet_id;
 
         m_net_ptr->increment_injected_packets(vnet);
         m_net_ptr->update_traffic_distribution(route);
-        int packet_id = m_net_ptr->getNextPacketID();
         for (int i = 0; i < num_flits; i++) {
             m_net_ptr->increment_injected_flits(vnet);
             flit *fl = new flit(packet_id,
